@@ -19,11 +19,19 @@ class Clippy(BaseAdapter):
     scope: Scope = "part"
     timeout: float = 1800
 
+    def cwd(self, unit: RunUnit) -> Path:
+        # cargo and rustup read .cargo/config.toml and rust-toolchain.toml from the folder
+        # they start in and its parents; the repository's own must have no effect.
+        return unit.config_dir
+
+    def _crate(self, unit: RunUnit) -> Path:
+        return unit.root / unit.part_path
+
     def version_argv(self) -> list[str]:
         return ["cargo", "clippy", "--version"]
 
     def skip_reason(self, unit: RunUnit) -> str | None:
-        folder = self.cwd(unit)
+        folder = self._crate(unit)
         if not (folder / "Cargo.toml").is_file():
             return "no Cargo.toml in this part"
         locked = any((place / "Cargo.lock").is_file() for place in (folder, unit.root))
@@ -40,6 +48,8 @@ class Clippy(BaseAdapter):
             "cargo",
             "clippy",
             "--all-targets",
+            "--manifest-path",
+            str(self._crate(unit) / "Cargo.toml"),
             "--locked",
             "--offline",
             "--target-dir",
@@ -89,7 +99,7 @@ class Clippy(BaseAdapter):
 
     def _path(self, name: str, unit: RunUnit) -> str | None:
         """Cargo names files relative to its workspace: the part, or the repository."""
-        for base in (self.cwd(unit), unit.root):
+        for base in (self._crate(unit), unit.root):
             if (base / name).is_file():
                 return self.relative(str((Path(base) / name).resolve()), unit)
         return None

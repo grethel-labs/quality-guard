@@ -197,7 +197,9 @@ class _Run:
             units.append(unit)
         if not units:
             return []
-        version = await self._execute(adapter, adapter.version_argv(), root)
+        # Outside the checkout: a version probe must not read files of the repository.
+        with tempfile.TemporaryDirectory(prefix="quality-guard-") as folder:
+            version = await self._execute(adapter, adapter.version_argv(), Path(folder))
         self.versions[adapter.name] = adapter.version_from(version.stdout)
         batches = await asyncio.gather(*(self._unit(adapter, unit) for unit in units))
         return [finding for batch in batches for finding in batch]

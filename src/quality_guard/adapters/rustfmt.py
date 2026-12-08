@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import re
+from pathlib import Path
 
 from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit
 from quality_guard.adapters.common import expect_exit, settings, write_toml
@@ -17,13 +18,17 @@ class Rustfmt(BaseAdapter):
     name = "rustfmt"
     languages = frozenset({"rust"})
 
+    def cwd(self, unit: RunUnit) -> Path:
+        return unit.config_dir  # so rustup does not follow the repository's toolchain file
+
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
         write_toml(unit, _CONFIG, config)
 
     def argv(self, unit: RunUnit) -> list[str]:
         config = str(unit.config_dir / _CONFIG)
-        return ["rustfmt", "--check", "-l", "--config-path", config, *self.file_arguments(unit)]
+        files = (str(unit.root / name) for name in unit.files)
+        return ["rustfmt", "--check", "-l", "--config-path", config, *files]
 
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 1))
