@@ -10,6 +10,7 @@ from typing import Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, ValidationError
 
 from quality_guard.findings import Finding
+from quality_guard.globs import matches as _matches
 from quality_guard.rules.house import ConfigError
 
 Style = Literal["snake", "kebab", "camel", "pascal", "lower"]
@@ -40,10 +41,6 @@ class _Layout(BaseModel):
     names: list[_Names] = []
     max_depth: int | None = Field(None, alias="max-depth")
     level: Literal["error", "warning", "note"] = "error"
-
-
-def _matches(path: str, pattern: str) -> bool:
-    return PurePosixPath(path).full_match(pattern)
 
 
 def check_layout(files: Sequence[str], rules: Mapping[str, Any]) -> list[Finding]:

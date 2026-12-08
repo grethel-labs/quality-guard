@@ -18,6 +18,7 @@ def _value(value: object) -> str:
 
 
 class Sqruff(BaseAdapter):
+    cacheable = True
     name = "sqruff"
     languages = frozenset({"sql"})
 

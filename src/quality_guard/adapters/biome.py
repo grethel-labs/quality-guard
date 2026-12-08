@@ -15,6 +15,7 @@ from quality_guard.findings import Finding
 
 
 class BiomeFormat(BaseAdapter):
+    cacheable = True
     name = "biome-format"
     languages = frozenset({"typescript", "javascript", "css", "json"})
 

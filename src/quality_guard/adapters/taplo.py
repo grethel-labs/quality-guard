@@ -27,6 +27,7 @@ def _quoted(text: str) -> str:
 
 
 class _Taplo(BaseAdapter):
+    cacheable = True
     languages = frozenset({"toml"})
     command: tuple[str, ...]
 

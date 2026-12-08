@@ -23,6 +23,7 @@ def _overrides(data: Mapping[str, Any], prefix: str = "") -> Iterator[str]:
 
 
 class Rumdl(BaseAdapter):
+    cacheable = True
     name = "rumdl"
     languages = frozenset({"markdown"})
 

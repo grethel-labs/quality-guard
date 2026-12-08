@@ -17,6 +17,7 @@ _CONFIG = "typos.toml"
 
 
 class Typos(BaseAdapter):
+    cacheable = True
     name = "typos"
 
     def render(self, unit: RunUnit) -> None:

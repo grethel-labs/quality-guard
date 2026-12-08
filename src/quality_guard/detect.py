@@ -66,8 +66,37 @@ def git_command() -> str:
     return found
 
 
+@dataclass(frozen=True)
+class Listing:
+    files: list[str]  # text files the tools can read
+    unreadable: list[str]  # source files no tool can read: not UTF-8, or with NUL bytes
+    tracked: list[str]  # every name Git tracks, links and binary files included
+
+
+def _is_utf8(data: bytes) -> bool:
+    try:
+        data.decode("utf-8")
+    except UnicodeDecodeError:
+        return False
+    return True
+
+
+def _unreadable_source(name: str, path: Path) -> bool:
+    if not _is_utf8(name.encode("utf-8", "surrogateescape")):
+        return True  # several tools crash on such a name
+    content = path.read_bytes()
+    if not language_of(name, content[:HEAD_BYTES]):
+        return False
+    return b"\0" in content or not _is_utf8(content)
+
+
 def list_files(checkout: Path) -> list[str]:
     """Tracked text files of a Git checkout; links and binary files are left out."""
+    return split_files(checkout).files
+
+
+def split_files(checkout: Path) -> Listing:
+    """Sort the tracked files of a checkout. Links are never followed."""
     output = subprocess.run(
         [git_command(), "-c", "core.fsmonitor=false", "ls-files", "-z"],
         cwd=checkout,
@@ -75,19 +104,23 @@ def list_files(checkout: Path) -> list[str]:
         capture_output=True,
     ).stdout
     root = checkout.resolve()
-    files = []
+    files: list[str] = []
+    unreadable: list[str] = []
+    tracked: list[str] = []
     for raw in output.split(b"\0"):
         if not raw:
             continue
         name = raw.decode("utf-8", "surrogateescape")
         path = root / name
+        tracked.append(name)
         # resolve() differs when the file or one of its folders is a link.
         if path.resolve() != path or not path.is_file():
             continue
-        if b"\0" in read_head(path):
-            continue
-        files.append(name)
-    return sorted(files)
+        if _unreadable_source(name, path):
+            unreadable.append(name)
+        elif b"\0" not in read_head(path):
+            files.append(name)
+    return Listing(sorted(files), sorted(unreadable), sorted(tracked))
 
 
 def read_head(path: Path) -> bytes:

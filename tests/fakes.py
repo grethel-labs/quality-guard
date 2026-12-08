@@ -19,6 +19,7 @@ class FakeAdapter(BaseAdapter):
     languages: frozenset[str] = frozenset()
     seen: list[RunUnit] = field(default_factory=list)
     config_dirs: list[Path] = field(default_factory=list)
+    cacheable = True
 
     def applies(self, unit: RunUnit) -> bool:
         return bool(unit.files)

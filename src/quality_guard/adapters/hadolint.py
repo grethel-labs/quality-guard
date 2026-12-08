@@ -16,6 +16,7 @@ from quality_guard.findings import Finding
 
 
 class Hadolint(BaseAdapter):
+    cacheable = True
     name = "hadolint"
     languages = frozenset({"dockerfile"})
 

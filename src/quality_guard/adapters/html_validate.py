@@ -17,6 +17,7 @@ _CONFIG = "htmlvalidate.json"
 
 
 class HtmlValidate(BaseAdapter):
+    cacheable = True
     name = "html-validate"
     languages = frozenset({"html"})
 

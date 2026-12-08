@@ -54,6 +54,7 @@ class ClangTidy(BaseAdapter):
 
 
 class ClangFormat(BaseAdapter):
+    cacheable = True
     name = "clang-format"
     languages = frozenset({"c"})
 

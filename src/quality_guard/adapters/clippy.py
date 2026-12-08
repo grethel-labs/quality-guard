@@ -17,6 +17,7 @@ class Clippy(BaseAdapter):
     name = "clippy"
     languages = frozenset({"rust"})
     scope: Scope = "part"
+    required = True
     timeout: float = 1800
 
     def cwd(self, unit: RunUnit) -> Path:

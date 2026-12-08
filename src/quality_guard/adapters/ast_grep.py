@@ -13,6 +13,7 @@ _LEVELS: dict[str, Level] = {"error": "error", "warning": "warning"}
 
 
 class AstGrep(BaseAdapter):
+    cacheable = True
     name = "ast-grep"
     languages = frozenset(
         {"python", "typescript", "javascript", "rust", "c", "shell", "html", "css", "yaml"}

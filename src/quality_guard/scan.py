@@ -22,9 +22,9 @@ from quality_guard.detect import (
     PartFiles,
     assign_parts,
     language_of,
-    list_files,
     part_languages,
     read_head,
+    split_files,
 )
 from quality_guard.execute import Executor, ProcessResult
 from quality_guard.findings import Finding, with_fingerprints
@@ -79,6 +79,8 @@ class _Repository:
     parts: list[PartFiles]
     languages: dict[str, str]
     changed: frozenset[str] | None
+    unreadable: list[str] = field(default_factory=list)
+    tracked: list[str] = field(default_factory=list)
     house_hash: str = field(default="")
 
     def rules(self, kind: str, *languages: str) -> dict[str, Any]:
@@ -178,6 +180,7 @@ class _Run:
         """Everything one tool finds, across all its units."""
         root = self.repository.root
         units = []
+        blocked: list[Finding] = []
         for unit in self.repository.units(adapter):
             # Not run yet: there is no configuration folder, and nothing may be written.
             probe = RunUnit(
@@ -193,22 +196,27 @@ class _Run:
             reason = adapter.skip_reason(probe)
             if reason:
                 self.notes.append(f"{adapter.name}: {reason}")
+                if adapter.required:
+                    where = f"{unit.part_path}: " if unit.part_path else ""
+                    rule = f"{adapter.name}/not-run"
+                    found = Finding(adapter.name, rule, "", 0, f"{where}{reason}")
+                    blocked += _with_level([found], unit.rules.get(adapter.name))
                 continue
             units.append(unit)
         if not units:
-            return []
+            return blocked
         # Outside the checkout: a version probe must not read files of the repository.
         with tempfile.TemporaryDirectory(prefix="quality-guard-") as folder:
             version = await self._execute(adapter, adapter.version_argv(), Path(folder))
         self.versions[adapter.name] = adapter.version_from(version.stdout)
         batches = await asyncio.gather(*(self._unit(adapter, unit) for unit in units))
-        return [finding for batch in batches for finding in batch]
+        return blocked + [finding for batch in batches for finding in batch]
 
     async def _unit(self, adapter: Adapter, unit: _Unit) -> list[Finding]:
         found: list[Finding] = []
         keys: dict[str, str] = {}
         files = unit.files
-        if self.cache and adapter.scope == "files":
+        if self.cache and adapter.scope == "files" and adapter.cacheable:
             keys = {name: self._key(adapter, unit, name) for name in files}
             missing = []
             for name in files:
@@ -286,13 +294,25 @@ def _tree_hash(root: Path) -> str:
     return digest.hexdigest()
 
 
+def _shown(name: str) -> str:
+    """A file name as text, also when it is not valid UTF-8."""
+    return name.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
+
+
 def _load(checkout: Path, house: HouseRules, changed: Collection[str] | None) -> _Repository:
     root = checkout.resolve()
     repo = load_repo_file(root, house)
-    files = [n for n in list_files(root) if not (repo and repo.excludes(n))]
+    listing = split_files(root)
+
+    def kept(names: Collection[str]) -> list[str]:
+        return [n for n in names if not (repo and repo.excludes(n))]
+
+    files = kept(listing.files)
+    unreadable = kept(listing.unreadable)
     present = set(files)
-    if changed is not None and repo:
-        changed = [n for n in changed if not repo.excludes(n)]
+    if changed is not None:
+        changed = kept(changed)
+        changed += [_shown(n) for n in changed]
 
     def read(name: str) -> str:
         return (root / name).read_text(encoding="utf-8", errors="replace")
@@ -302,8 +322,24 @@ def _load(checkout: Path, house: HouseRules, changed: Collection[str] | None) ->
     for part in parts:
         languages |= part_languages(part, lambda name: read_head(root / name))
     return _Repository(
-        root, house, repo, parts, languages, None if changed is None else frozenset(changed)
+        root,
+        house,
+        repo,
+        parts,
+        languages,
+        None if changed is None else frozenset(changed),
+        unreadable=unreadable,
+        tracked=kept(listing.tracked),
     )
+
+
+def _unreadable(repository: _Repository) -> list[Finding]:
+    message = "not readable as UTF-8 text, so no tool has checked it"
+    return [
+        Finding("house", "house/unreadable", _shown(name), 0, message)
+        for name in repository.unreadable
+        if repository.changed is None or name in repository.changed
+    ]
 
 
 def _suppressions(repository: _Repository) -> list[Finding]:
@@ -322,8 +358,7 @@ def _suppressions(repository: _Repository) -> list[Finding]:
 
 def _layout(repository: _Repository) -> list[Finding]:
     kind = next((p.part.kind for p in repository.parts if p.part.path == ""), "")
-    files = [name for part in repository.parts for name in part.files]
-    return check_layout(files, repository.rules(kind))
+    return check_layout([_shown(n) for n in repository.tracked], repository.rules(kind))
 
 
 async def scan(
@@ -350,7 +385,7 @@ async def scan(
         *(run.tool(adapter) for adapter in adapters), return_exceptions=True
     )
 
-    findings = _suppressions(repository) + _layout(repository)
+    findings = _unreadable(repository) + _suppressions(repository) + _layout(repository)
     trial_findings: list[Finding] = []
     problems: list[str] = []
     for adapter, outcome in zip(adapters, outcomes, strict=True):

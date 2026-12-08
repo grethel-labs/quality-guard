@@ -36,7 +36,9 @@ _ACTIONS = (
 
 _MARKERS: dict[str, tuple[_Marker, ...]] = {
     "python": (
-        _marker("ruff", r"#\s*(?:ruff:\s*)?noqa(?::\s*" + _CODES + r")?"),
+        _marker("ruff", r"#\s*(?:(?:ruff|flake8):\s*)?(?i:noqa)(?::\s*" + _CODES + r")?"),
+        _marker("ruff", r"#\s*(?:ruff:\s*)?isort:\s*(?:skip_file|skip|off)"),
+        _marker("tach", r"#\s*tach-ignore"),
         _marker("ty", r"#\s*(?:type|ty):\s*ignore(?:\[" + _CODES + r"\])?"),
         _marker("ruff-format", r"#\s*(?:fmt|yapf):\s*(?:off|skip|disable)"),
     ),
@@ -45,7 +47,10 @@ _MARKERS: dict[str, tuple[_Marker, ...]] = {
     "css": (_marker("biome", r"biome-ignore"), _marker("biome-format", r"prettier-ignore")),
     "json": (_marker("biome", r"biome-ignore"),),
     "rust": (
-        _marker("clippy", r"#!?\[\s*(?:allow|expect)\(\s*(?P<codes>[\w:]+(?:\s*,\s*[\w:]+)*)?"),
+        _marker(
+            "clippy",
+            r"#!?\[\s*(?:cfg_attr\(.*)?\b(?:allow|expect)\(\s*(?P<codes>[\w:]+(?:\s*,\s*[\w:]+)*)?",
+        ),
         _marker("rustfmt", r"rustfmt::skip"),
     ),
     "c": (
@@ -54,7 +59,7 @@ _MARKERS: dict[str, tuple[_Marker, ...]] = {
     ),
     "shell": (_marker("shellcheck", r"#\s*shellcheck\s+disable=" + _CODES),),
     "dockerfile": (_marker("hadolint", r"#\s*hadolint\s+(?:global\s+)?ignore=" + _CODES),),
-    "markdown": (_marker("rumdl", r"<!--\s*(?:rumdl|markdownlint)-disable"),),
+    "markdown": (_marker("rumdl", r"<!--\s*(?:rumdl|markdownlint)-(?:disable|configure-file)"),),
     "jinja": (_marker("djlint", r"djlint:\s*off"),),
     "html": (
         _marker("html-validate", r"html-validate-disable"),

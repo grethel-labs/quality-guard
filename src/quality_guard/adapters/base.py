@@ -35,6 +35,8 @@ class Adapter(Protocol):
     languages: frozenset[str]  # empty: every file
     scope: Scope
     timeout: float
+    cacheable: bool  # a file's findings depend on that file and the rules only
+    required: bool  # not being able to run is a finding, not just a note
 
     def version_argv(self) -> list[str]: ...
     def version_from(self, output: str) -> str: ...
@@ -53,6 +55,8 @@ class BaseAdapter:
     languages: frozenset[str] = frozenset()
     scope: Scope = "files"
     timeout: float = 300
+    cacheable: bool = False
+    required: bool = False
 
     @property
     def section(self) -> str:

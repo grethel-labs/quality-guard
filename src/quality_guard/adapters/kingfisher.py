@@ -9,6 +9,7 @@ from quality_guard.findings import Finding
 
 
 class Kingfisher(BaseAdapter):
+    cacheable = True
     name = "kingfisher"
 
     def argv(self, unit: RunUnit) -> list[str]:

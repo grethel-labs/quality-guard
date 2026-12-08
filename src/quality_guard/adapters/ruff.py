@@ -64,6 +64,7 @@ class Ruff(BaseAdapter):
 
 
 class RuffFormat(BaseAdapter):
+    cacheable = True
     name = "ruff-format"
     languages = frozenset({"python"})
 

@@ -7,6 +7,7 @@ from typing import Any, Self
 
 from pydantic import BaseModel, ConfigDict, ValidationError, field_validator, model_validator
 
+from quality_guard.globs import matches
 from quality_guard.rules.house import ConfigError, HouseRules, read_yaml_map
 from quality_guard.rules.merge import UNSET, Override
 
@@ -47,8 +48,7 @@ class Exclusion(_Model):
 
     def covers(self, name: str) -> bool:
         pattern = self.path.rstrip("/")
-        path = PurePosixPath(name)
-        return path.full_match(pattern) or path.full_match(f"{pattern}/**")
+        return matches(name, pattern) or matches(name, f"{pattern}/**")
 
 
 class OverrideEntry(_Model):

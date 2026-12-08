@@ -16,6 +16,7 @@ _LINE = re.compile(
 
 
 class Yamllint(BaseAdapter):
+    cacheable = True
     name = "yamllint"
     languages = frozenset({"yaml", "github-actions"})
 

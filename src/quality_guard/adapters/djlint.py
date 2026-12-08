@@ -17,6 +17,7 @@ _RULER = "───"
 
 
 class _Djlint(BaseAdapter):
+    cacheable = True
     languages = frozenset({"jinja"})
 
     def version_argv(self) -> list[str]:
