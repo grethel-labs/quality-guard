@@ -104,7 +104,6 @@ class Ryl(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.section)
-        config.pop("level", None)
         write_yaml(unit, "ryl.yml", config or {"extends": "default"})
 
     def argv(self, unit: RunUnit) -> list[str]:

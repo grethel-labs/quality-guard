@@ -18,7 +18,6 @@ class Ty(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         write_toml(unit, _CONFIG, config)
 
     def argv(self, unit: RunUnit) -> list[str]:

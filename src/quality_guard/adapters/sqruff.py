@@ -23,7 +23,6 @@ class Sqruff(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         lines = ["[sqruff]", *(f"{key} = {_value(value)}" for key, value in config.items())]
         (unit.config_dir / _CONFIG).write_text("\n".join(lines) + "\n", encoding="utf-8")
 

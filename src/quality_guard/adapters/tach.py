@@ -36,7 +36,6 @@ class Tach(BaseAdapter):
     def render(self, unit: RunUnit) -> None:
         project = copy_files(unit)
         config = settings(unit, self.name)
-        config.pop("level", None)
         (project / "tach.toml").write_text(tomli_w.dumps(config), encoding="utf-8")
 
     def argv(self, unit: RunUnit) -> list[str]:

@@ -261,11 +261,14 @@ class _Run:
 
 
 def _with_level(findings: list[Finding], section: object) -> list[Finding]:
-    """A tool whose rules set ``level`` reports all its findings at that level."""
-    level = section.get("level") if isinstance(section, Mapping) else None
-    if level not in ("error", "warning", "note"):
+    """``level`` sets the level of all findings of a tool, ``warn-rules`` of single ones."""
+    if not isinstance(section, Mapping):
         return findings
-    return [replace(finding, level=level) for finding in findings]
+    level = section.get("level")
+    if level in ("error", "warning", "note"):
+        findings = [replace(finding, level=level) for finding in findings]
+    soft = section.get("warn-rules") or ()
+    return [replace(f, level="warning") if f.rule in soft else f for f in findings]
 
 
 def _first_line(text: str) -> str:

@@ -1,5 +1,6 @@
 clang-tidy:
-  Checks: "-*,clang-analyzer-*,bugprone-*"
+  Checks: "-*,clang-analyzer-*,bugprone-*,-clang-analyzer-security.insecureAPI.DeprecatedOrUnsafeBufferHandling"
   flags: ["-std=c17"]
 clang-format:
   BasedOnStyle: LLVM
+  level: warning

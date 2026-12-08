@@ -17,11 +17,12 @@ from quality_guard.findings import Level
 
 
 def settings(unit: RunUnit, section: str) -> dict[str, Any]:
-    """The tool's part of the rules, without the switch that quality-guard reads itself."""
+    """What the rules say for one tool, without the keys quality-guard reads itself."""
     value = unit.rules.get(section) or {}
     if not isinstance(value, Mapping):
-        raise AdapterError(f"rules: '{section}' has to be a map")
-    return {key: item for key, item in value.items() if key != "enabled"}
+        raise AdapterError(f"rules: {section} has to be a map")
+    ours = ("enabled", "level", "warn-rules")
+    return {key: item for key, item in value.items() if key not in ours}
 
 
 def write_toml(unit: RunUnit, name: str, data: Mapping[str, Any]) -> Path:

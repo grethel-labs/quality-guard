@@ -17,7 +17,6 @@ class Actionlint(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         write_yaml(unit, "actionlint.yaml", config)
 
     def argv(self, unit: RunUnit) -> list[str]:

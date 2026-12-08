@@ -26,7 +26,9 @@ layout:
     - files: "**/*.{ts,js,mjs,css}"
       style: [kebab, camel]
 
-typos: {}
+# Translated texts look like typos until a repository excludes them.
+typos:
+  level: warning
 kingfisher: {}
 jscpd:
   min-tokens: 80

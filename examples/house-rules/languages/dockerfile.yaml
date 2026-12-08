@@ -1,2 +1,3 @@
 hadolint:
   ignored: [DL3008]
+  warn-rules: [DL3002, DL3006, DL3018]

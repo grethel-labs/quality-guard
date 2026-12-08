@@ -1,4 +1,5 @@
 oxlint:
+  warn-rules: [eslint/no-unused-vars]
   categories:
     correctness: error
     suspicious: warn

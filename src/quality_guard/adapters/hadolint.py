@@ -20,7 +20,6 @@ class Hadolint(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         write_yaml(unit, "hadolint.yaml", config)
 
     def argv(self, unit: RunUnit) -> list[str]:

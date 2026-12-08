@@ -20,7 +20,6 @@ class Ruff(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         top: dict[str, Any] = {key: config.pop(key) for key in _TOP if key in config}
         write_toml(unit, _CONFIG, {**top, "lint": config})
 
@@ -65,7 +64,6 @@ class RuffFormat(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         top: dict[str, Any] = {key: config.pop(key) for key in _TOP if key in config}
         write_toml(unit, _CONFIG, {**top, "format": config})
 

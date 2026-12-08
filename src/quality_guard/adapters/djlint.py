@@ -24,7 +24,6 @@ class _Djlint(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         write_json(unit, _CONFIG, {"profile": "jinja", **config})
         copy_files(unit)
 

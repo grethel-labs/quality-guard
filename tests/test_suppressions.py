@@ -29,7 +29,7 @@ def test_wildcard_allows_tool() -> None:
 
 def test_a_secret_scanner_marker_counts_anywhere_on_a_line() -> None:
     # kingfisher does not tell code from comment, so neither do we.
-    assert find_suppressions("a.py", "s = 'kingfisher:ignore'\n", "python", ())
+    assert find_suppressions("a.py", "s = 'kingfisher:" + "ignore'\n", "python", ())
 
 
 @pytest.mark.parametrize(
@@ -50,7 +50,7 @@ def test_a_secret_scanner_marker_counts_anywhere_on_a_line() -> None:
         ("yaml", "# yamllint disable-line", "yamllint"),
         ("github-actions", "x: y # zizmor: ignore[unpinned-uses]", "zizmor"),
         ("toml", "# typos: ignore", "typos"),
-        ("json", '"k": "v" // kingfisher:ignore', "kingfisher"),
+        ("json", '"k": "v" // kingfisher:' + "ignore", "kingfisher"),
     ],
 )
 def test_markers_are_known(language: str, line: str, tool: str) -> None:

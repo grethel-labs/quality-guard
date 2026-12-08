@@ -23,7 +23,6 @@ class ClangTidy(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         config.pop("flags", None)
         write_yaml(unit, "clang-tidy.yml", config)
 
@@ -60,7 +59,6 @@ class ClangFormat(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         write_yaml(unit, "clang-format.yml", config)
         copy_files(unit)
 

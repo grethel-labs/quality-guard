@@ -28,7 +28,6 @@ class Rumdl(BaseAdapter):
 
     def argv(self, unit: RunUnit) -> list[str]:
         config = settings(unit, self.name)
-        config.pop("level", None)
         argv = ["rumdl", "check", "--no-config", "--no-cache", "--output-format", "json"]
         for snippet in _overrides(config):
             argv += ["--config", " ".join(snippet.split("\n"))]

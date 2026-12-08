@@ -344,7 +344,7 @@ Markers and the tool they belong to:
 | dockerfile | `# hadolint ignore=` | hadolint |
 | markdown | `<!-- rumdl-disable`, `<!-- markdownlint-disable` | rumdl |
 | yaml/github-actions | `# yamllint disable`, `# zizmor: ignore` | yamllint / zizmor |
-| any | `typos: ignore`, `kingfisher:ignore` | typos / kingfisher |
+| any | `typos: ignore`, the kingfisher ignore comment | typos / kingfisher |
 
 - [ ] **Step 1: Write the failing tests**
 

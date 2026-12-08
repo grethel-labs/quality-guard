@@ -22,7 +22,6 @@ class Vulture(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         options = {key.replace("-", "_"): value for key, value in config.items()}
         write_toml(unit, _CONFIG, {"tool": {"vulture": options}})
 

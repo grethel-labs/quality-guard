@@ -78,7 +78,6 @@ class TaploFormat(_Taplo):
 
     def render(self, unit: RunUnit) -> None:
         options = settings(unit, self.name)
-        options.pop("level", None)
         write_toml(unit, _CONFIG, {"formatting": options})
 
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:

@@ -17,7 +17,6 @@ class BiomeFormat(BaseAdapter):
 
     def render(self, unit: RunUnit) -> None:
         config = settings(unit, self.name)
-        config.pop("level", None)
         write_json(unit, "biome.json", config)
 
     def argv(self, unit: RunUnit) -> list[str]:
