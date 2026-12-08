@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from quality_guard.adapters.base import BaseAdapter, RunUnit
-from quality_guard.adapters.common import expect_exit, read_first_json
+from quality_guard.adapters.common import expect_exit, expect_report, read_first_json
 from quality_guard.execute import ProcessResult
 from quality_guard.findings import Finding
 
@@ -26,7 +26,9 @@ class Kingfisher(BaseAdapter):
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 200, 205))
         findings = []
-        for entry in read_first_json(result.stdout)["findings"]:
+        entries = read_first_json(result.stdout)["findings"]
+        expect_report(result, entries)
+        for entry in entries:
             path = self.relative(entry["finding"]["path"], unit)
             if path is None:
                 continue

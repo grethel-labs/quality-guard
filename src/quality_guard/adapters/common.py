@@ -50,6 +50,18 @@ def expect_exit(result: ProcessResult, ok: Collection[int]) -> None:
         raise AdapterError(f"exit {result.exit_code}: {' / '.join(said)[:500]}")
 
 
+def expect_report(result: ProcessResult, entries: Collection[object] | int) -> None:
+    """Raise if the tool says it failed or found something but its report is empty.
+
+    ``entries`` is what the report holds, before findings are filtered by file: a crash
+    often ends with the same exit code as "found something" and prints nothing.
+    """
+    count = entries if isinstance(entries, int) else len(entries)
+    if result.exit_code and not count:
+        said = result.stderr.strip()[-300:]
+        raise AdapterError(f"exit {result.exit_code} without a finding: {said}")
+
+
 def read_json(text: str) -> Any:
     try:
         return json.loads(text)

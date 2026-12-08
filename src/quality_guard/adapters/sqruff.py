@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit
-from quality_guard.adapters.common import expect_exit, read_json, settings
+from quality_guard.adapters.common import expect_exit, expect_report, read_json, settings
 from quality_guard.execute import ProcessResult
 from quality_guard.findings import Finding
 
@@ -43,7 +43,9 @@ class Sqruff(BaseAdapter):
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 1))
         findings = []
-        for name, entries in read_json(result.stdout or "{}").items():
+        report = read_json(result.stdout or "{}")
+        expect_report(result, sum(len(entries) for entries in report.values()))
+        for name, entries in report.items():
             path = self.relative(name, unit)
             if path is None:
                 continue

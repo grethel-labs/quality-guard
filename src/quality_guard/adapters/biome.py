@@ -2,8 +2,14 @@
 
 from __future__ import annotations
 
-from quality_guard.adapters.base import BaseAdapter, RunUnit
-from quality_guard.adapters.common import expect_exit, read_json, settings, write_json
+from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit
+from quality_guard.adapters.common import (
+    expect_exit,
+    expect_report,
+    read_json,
+    settings,
+    write_json,
+)
 from quality_guard.execute import ProcessResult
 from quality_guard.findings import Finding
 
@@ -33,10 +39,14 @@ class BiomeFormat(BaseAdapter):
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 1))
         findings = []
-        for entry in read_json(result.stdout)["diagnostics"]:
+        entries = read_json(result.stdout)["diagnostics"]
+        expect_report(result, entries)
+        for entry in entries:
             location = entry.get("location") or {}
             path = self.relative(location.get("path", ""), unit)
             if not path:
+                if entry.get("severity") == "error":
+                    raise AdapterError(str(entry.get("message", ""))[:300])
                 continue
             if entry.get("category") == "format":
                 findings.append(

@@ -5,6 +5,7 @@ from __future__ import annotations
 from quality_guard.adapters.base import BaseAdapter, RunUnit
 from quality_guard.adapters.common import (
     expect_exit,
+    expect_report,
     read_json,
     settings,
     strict_level,
@@ -36,7 +37,9 @@ class Hadolint(BaseAdapter):
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 1))
         findings = []
-        for entry in read_json(result.stdout):
+        entries = read_json(result.stdout)
+        expect_report(result, entries)
+        for entry in entries:
             path = self.relative(entry["file"], unit)
             if path is not None:
                 findings.append(

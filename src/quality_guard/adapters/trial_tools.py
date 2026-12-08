@@ -8,6 +8,7 @@ from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit
 from quality_guard.adapters.common import (
     copy_files,
     expect_exit,
+    expect_report,
     read_json,
     settings,
     strict_level,
@@ -39,7 +40,9 @@ class Shuck(BaseAdapter):
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 1))
         findings = []
-        for entry in read_json(result.stdout or "[]"):
+        entries = read_json(result.stdout or "[]")
+        expect_report(result, entries)
+        for entry in entries:
             path = self.relative(entry["filename"], unit)
             if path is not None:
                 findings.append(
@@ -152,7 +155,9 @@ class BiomeHtml(BaseAdapter):
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 1))
         findings = []
-        for entry in read_json(result.stdout)["diagnostics"]:
+        entries = read_json(result.stdout)["diagnostics"]
+        expect_report(result, entries)
+        for entry in entries:
             location = entry.get("location") or {}
             path = self.relative(location.get("path", ""), unit)
             if path:

@@ -5,7 +5,13 @@ from __future__ import annotations
 import re
 
 from quality_guard.adapters.base import BaseAdapter, RunUnit
-from quality_guard.adapters.common import expect_exit, read_json, settings, write_json
+from quality_guard.adapters.common import (
+    expect_exit,
+    expect_report,
+    read_json,
+    settings,
+    write_json,
+)
 from quality_guard.execute import ProcessResult
 from quality_guard.findings import Finding
 
@@ -36,7 +42,9 @@ class Oxlint(BaseAdapter):
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 1))
         findings = []
-        for entry in read_json(result.stdout)["diagnostics"]:
+        entries = read_json(result.stdout)["diagnostics"]
+        expect_report(result, entries)
+        for entry in entries:
             path = self.relative(entry["filename"], unit)
             if path is None:
                 continue

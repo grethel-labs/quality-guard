@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 
 from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit, Scope
-from quality_guard.adapters.common import expect_exit, settings, write_toml
+from quality_guard.adapters.common import expect_exit, expect_report, settings, write_toml
 from quality_guard.execute import ProcessResult
 from quality_guard.findings import Finding
 
@@ -31,6 +31,7 @@ class Vulture(BaseAdapter):
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 3))
         findings = []
+        expect_report(result, result.stdout.split())
         for line in result.stdout.splitlines():
             match = _LINE.match(line)
             if not match:

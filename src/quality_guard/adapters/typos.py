@@ -5,6 +5,7 @@ from __future__ import annotations
 from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit
 from quality_guard.adapters.common import (
     expect_exit,
+    expect_report,
     read_json_lines,
     settings,
     write_toml,
@@ -40,7 +41,9 @@ class Typos(BaseAdapter):
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0, 2))
         findings = []
-        for entry in read_json_lines(result.stdout):
+        entries = read_json_lines(result.stdout)
+        expect_report(result, [e for e in entries if e.get("type") in ("typo", "error")])
+        for entry in entries:
             if entry.get("type") != "typo":
                 if entry.get("type") == "error":
                     raise AdapterError(str(entry.get("msg", entry))[:300])
