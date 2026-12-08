@@ -2,8 +2,7 @@ name: ci
 
 on:
   push:
-    # analysis-core: until it is merged, to have the branch checked without a pull request.
-    branches: [main, analysis-core]
+    branches: [main]
   pull_request:
 
 permissions:
