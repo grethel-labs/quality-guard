@@ -82,6 +82,8 @@ Read these numbers with care:
   scanned repositories has Rust, SQL or Jinja templates.
 - `clippy` needs a `Cargo.lock` and dependencies that are already downloaded. It builds
   the project, so it runs code from the repository.
+- The secret scanner skips some files by their name, seen with `package-lock.json` and
+  below `node_modules/`, and has no switch for it.
 - Tools on trial (`shuck`, `droast`, `ryl`, Biome for HTML, `djangofmt`) are compared
   with the established tool and never fail a scan.
 

@@ -20,6 +20,7 @@ class Kingfisher(BaseAdapter):
             "--no-validate",
             "--no-update-check",
             "--redact",
+            "--no-dedup",  # otherwise one secret in two files is reported once
             "--format",
             "json",
             *self.file_arguments(unit),
