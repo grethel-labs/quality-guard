@@ -54,5 +54,13 @@ def read_json(text: str) -> Any:
         raise AdapterError(f"unreadable output: {text.strip()[:200]!r}") from error
 
 
+def read_first_json(text: str) -> Any:
+    """The first JSON value, for tools that print a summary after their report."""
+    try:
+        return json.JSONDecoder().raw_decode(text.lstrip())[0]
+    except ValueError as error:
+        raise AdapterError(f"unreadable output: {text.strip()[:200]!r}") from error
+
+
 def read_json_lines(text: str) -> list[Any]:
     return [read_json(line) for line in text.splitlines() if line.strip()]

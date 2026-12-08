@@ -4,7 +4,7 @@ from pathlib import Path
 import jsonschema
 import pytest
 
-from adapter_harness import FIXTURES, expectation, run_adapter_fixture
+from adapter_harness import FIXTURES, PLACEHOLDERS, expectation, run_adapter_fixture
 from quality_guard.adapters.registry import ADAPTERS
 from quality_guard.sarif import to_sarif
 
@@ -34,3 +34,11 @@ async def test_adapter_finds_what_its_fixture_says(name: str, tmp_path: Path) ->
         ], f"{entry} should not be reported"
     assert result.tools[name]
     jsonschema.validate(to_sarif(result.findings, result.tools), SCHEMA)
+
+
+async def test_a_secret_is_never_repeated_in_the_report(tmp_path: Path) -> None:
+    adapter = next(a for a in ADAPTERS if a.name == "kingfisher")
+    result = await run_adapter_fixture(adapter, FIXTURES / "kingfisher", tmp_path)
+    report = json.dumps(to_sarif(result.findings, result.tools))
+    assert result.findings
+    assert PLACEHOLDERS["@@GITHUB_TOKEN@@"] not in report

@@ -1,0 +1,4 @@
+findings:
+  - {rule: syntax, path: broken.toml, line: 3}
+absent:
+  - {path: ok.toml}

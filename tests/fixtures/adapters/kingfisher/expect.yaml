@@ -1,0 +1,4 @@
+findings:
+  - {rule: betterleaks.github-pat, path: settings.py, line: 1}
+absent:
+  - {path: clean.py}

@@ -1,0 +1,4 @@
+findings:
+  - {rule: key-duplicates, path: bad.yaml, line: 2}
+absent:
+  - {path: "good one.yaml"}

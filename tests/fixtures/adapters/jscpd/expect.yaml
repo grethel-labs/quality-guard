@@ -1,0 +1,3 @@
+findings:
+  - {rule: duplicate, path: one.py, line: 1}
+  - {rule: duplicate, path: two.py, line: 1}

@@ -1,0 +1,7 @@
+id: no-print
+language: python
+severity: error
+message: Use the logger.
+rule:
+  pattern: print($A)
+fix: log($A)

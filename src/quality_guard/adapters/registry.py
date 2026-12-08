@@ -4,10 +4,25 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from quality_guard.adapters.ast_grep import AstGrep
 from quality_guard.adapters.base import Adapter
+from quality_guard.adapters.jscpd import Jscpd
+from quality_guard.adapters.kingfisher import Kingfisher
+from quality_guard.adapters.rumdl import Rumdl
+from quality_guard.adapters.taplo import Taplo, TaploFormat
 from quality_guard.adapters.typos import Typos
+from quality_guard.adapters.yamllint import Yamllint
 
-ADAPTERS: tuple[Adapter, ...] = (Typos(),)
+ADAPTERS: tuple[Adapter, ...] = (
+    AstGrep(),
+    Jscpd(),
+    Kingfisher(),
+    Rumdl(),
+    Taplo(),
+    TaploFormat(),
+    Typos(),
+    Yamllint(),
+)
 
 # A tool on trial, and the established tool it is compared with.
 TRIALS: Mapping[str, str] = {}

@@ -1,0 +1,2 @@
+findings:
+  - {rule: MD018, path: notes.md, line: 3, fixable: true}
