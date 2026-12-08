@@ -1,0 +1,6 @@
+id: console-log
+language: typescript
+severity: warning
+message: Remove debugging output.
+rule:
+  pattern: console.log($$$)

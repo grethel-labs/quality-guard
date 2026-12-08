@@ -1,0 +1,7 @@
+id: any-type
+language: typescript
+severity: warning
+message: Say what the type is, or use unknown.
+rule:
+  kind: predefined_type
+  regex: "^any$"

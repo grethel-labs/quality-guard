@@ -1,0 +1,5 @@
+clang-tidy:
+  Checks: "-*,clang-analyzer-*,bugprone-*"
+  flags: ["-std=c17"]
+clang-format:
+  BasedOnStyle: LLVM

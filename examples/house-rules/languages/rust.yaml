@@ -1,0 +1,5 @@
+clippy:
+  warn: ["clippy::all"]
+rustfmt:
+  edition: "2024"
+  max_width: 100

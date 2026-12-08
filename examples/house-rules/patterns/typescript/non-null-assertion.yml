@@ -1,0 +1,6 @@
+id: non-null-assertion
+language: typescript
+severity: warning
+message: Handle the missing value instead of asserting it away.
+rule:
+  kind: non_null_expression

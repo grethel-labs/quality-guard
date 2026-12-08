@@ -1,0 +1,16 @@
+oxlint:
+  categories:
+    correctness: error
+    suspicious: warn
+  rules:
+    no-debugger: error
+    eslint/no-eval: error
+    max-depth: [warn, 4]
+    max-lines-per-function: [warn, 150]
+biome-format:
+  formatter:
+    indentStyle: space
+    indentWidth: 2
+    lineWidth: 100
+  level: warning
+fallow: {level: warning}

@@ -1,0 +1,7 @@
+id: bare-except
+language: python
+severity: error
+message: Name the exception you expect.
+rule:
+  kind: except_clause
+  regex: "^except\\s*:"

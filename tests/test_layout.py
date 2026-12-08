@@ -55,3 +55,11 @@ def test_no_layout_rules_no_findings() -> None:
 def test_bad_layout_rules_are_a_config_error(rules: dict[str, object]) -> None:
     with pytest.raises(ConfigError, match="layout"):
         check_layout([], {"layout": rules})
+
+
+def test_recommended_files_only_warn() -> None:
+    rules = {"layout": {"required": ["LICENSE"], "recommended": ["CHANGELOG.md"]}}
+    assert [(f.path, f.level) for f in check_layout([], rules)] == [
+        ("LICENSE", "error"),
+        ("CHANGELOG.md", "warning"),
+    ]

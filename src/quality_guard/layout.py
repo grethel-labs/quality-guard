@@ -35,6 +35,7 @@ class _Layout(BaseModel):
 
     enabled: bool = True
     required: list[str] = []
+    recommended: list[str] = []
     forbidden: list[str] = []
     names: list[_Names] = []
     max_depth: int | None = Field(None, alias="max-depth")
@@ -62,6 +63,11 @@ def check_layout(files: Sequence[str], rules: Mapping[str, Any]) -> list[Finding
     found = [
         finding("layout/required", pattern, f"the repository has to have {pattern}")
         for pattern in layout.required
+        if not any(_matches(name, pattern) for name in files)
+    ]
+    found += [
+        Finding("layout", "layout/recommended", pattern, 0, f"add {pattern}", level="warning")
+        for pattern in layout.recommended
         if not any(_matches(name, pattern) for name in files)
     ]
     for name in sorted(files):

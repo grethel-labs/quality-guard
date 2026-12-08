@@ -1,0 +1,33 @@
+# The seed of the house standard. A repository changes any of this in its
+# .quality-guard.yaml, with a reason.
+house:
+  gate: new-findings
+
+layout:
+  required:
+    - README.md
+    - LICENSE
+    - SECURITY.md
+    - AGENTS.md
+  recommended:
+    - CHANGELOG.md
+    - .github/workflows/ci.yml
+  forbidden:
+    - "**/.env"
+    - "**/.DS_Store"
+    - "**/__pycache__/**"
+    - "**/*.pem"
+    - "**/*.key"
+  names:
+    - files: "**/*.py"
+      style: snake
+    - files: "web/**/*.tsx"
+      style: [pascal, camel, kebab]
+    - files: "**/*.{ts,js,mjs,css}"
+      style: [kebab, camel]
+
+typos: {}
+kingfisher: {}
+jscpd:
+  min-tokens: 80
+  level: warning

@@ -1,0 +1,6 @@
+id: inner-html
+language: typescript
+severity: error
+message: innerHTML turns text into markup. Use textContent.
+rule:
+  pattern: $E.innerHTML = $V
