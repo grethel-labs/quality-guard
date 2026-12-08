@@ -45,7 +45,7 @@ case ${1:-} in
             -e UV_PROJECT_ENVIRONMENT=/venv/env -e UV_CACHE_DIR=/tmp/uv-cache \
             "$image" sh -c '
                 python -m venv /tmp/uv && /tmp/uv/bin/pip install -q uv==0.13.10 &&
-                /tmp/uv/bin/uv sync --locked --no-dev --no-editable -q'
+                /tmp/uv/bin/uv sync --locked --no-dev --no-editable --reinstall-package quality-guard -q'
         exec "$engine" run --rm $limits --network=none \
             -v "$checkout:/work:ro" -v "$house:/house:ro" -v "$volume:/venv:ro" \
             -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0=/work \
