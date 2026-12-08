@@ -1,3 +1,6 @@
 parts:
   - path: .
     kind: cli
+exclude:
+  - path: tests/fixtures/
+    reason: "deliberately broken files that the adapter tests expect to be found"

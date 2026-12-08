@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import itertools
 import re
+from pathlib import Path
 
 from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit
 from quality_guard.adapters.common import copy_files, expect_exit, settings, write_json
@@ -41,12 +42,17 @@ class _Djlint(BaseAdapter):
         ]
 
     def _path(self, name: str, unit: RunUnit) -> str | None:
-        """The repository path of a name djlint prints for one of the copies."""
-        tail = name.strip().removeprefix(f"{self.cwd_of_copies(unit)}/")
-        matches = [
-            n for n in unit.files if n == f"{unit.part_path}{tail}" or n.endswith(f"/{tail}")
-        ]
-        return matches[0] if len(matches) == 1 else None
+        """The repository path of a name djlint prints for one of the copies.
+
+        djlint shortens a name below the first file's folder to a relative one.
+        """
+        copies = Path(self.cwd_of_copies(unit))
+        first = copies / unit.files[0].removeprefix(unit.part_path)
+        full = first.parent / name.strip()  # an absolute name stays as it is
+        if not full.is_relative_to(copies):
+            return None
+        path = f"{unit.part_path}{full.relative_to(copies).as_posix()}"
+        return path if path in unit.files else None
 
 
 class Djlint(_Djlint):

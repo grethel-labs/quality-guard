@@ -31,7 +31,7 @@ from quality_guard.findings import Finding, with_fingerprints
 from quality_guard.layout import check_layout
 from quality_guard.rules.effective import effective_rules
 from quality_guard.rules.house import HouseRules
-from quality_guard.rules.repofile import OverrideEntry, RepoFile, load_repo_file
+from quality_guard.rules.repofile import Exclusion, OverrideEntry, RepoFile, load_repo_file
 from quality_guard.suppressions import find_suppressions
 
 BATCH = 500
@@ -59,6 +59,7 @@ class ScanResult:
     tools: Mapping[str, str]  # tool -> version
     notes: tuple[str, ...]  # tools that were left out, and why
     seconds: float
+    excluded: tuple[Exclusion, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -282,9 +283,11 @@ def _tree_hash(root: Path) -> str:
 
 def _load(checkout: Path, house: HouseRules, changed: Collection[str] | None) -> _Repository:
     root = checkout.resolve()
-    files = list_files(root)
-    present = set(files)
     repo = load_repo_file(root, house)
+    files = [n for n in list_files(root) if not (repo and repo.excludes(n))]
+    present = set(files)
+    if changed is not None and repo:
+        changed = [n for n in changed if not repo.excludes(n)]
 
     def read(name: str) -> str:
         return (root / name).read_text(encoding="utf-8", errors="replace")
@@ -374,6 +377,10 @@ async def scan(
         return lines[name]
 
     def report(items: list[Finding]) -> tuple[Finding, ...]:
+        if repository.repo:
+            # Tools that look at a whole folder can still see an excluded file.
+            skipped = repository.repo.excludes
+            items = [f for f in items if not (f.path and skipped(f.path))]
         if repository.changed is not None:
             items = [f for f in items if not f.path or f.path in repository.changed]
         ordered = sorted(set(items), key=lambda f: (f.path, f.line, f.tool, f.rule, f.message))
@@ -387,4 +394,5 @@ async def scan(
         tools=dict(sorted(run.versions.items())),
         notes=tuple(sorted(set(run.notes))),
         seconds=time.monotonic() - started,
+        excluded=tuple(repository.repo.exclude if repository.repo else ()),
     )

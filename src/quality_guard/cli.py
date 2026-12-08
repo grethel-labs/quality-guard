@@ -81,6 +81,7 @@ def _report(result: ScanResult, gate: GateResult, setting: GateSetting) -> dict[
         "findings": dict(sorted(Counter(f.tool for f in result.findings).items())),
         "tools": dict(result.tools),
         "overrides": [{"path": o.path, "reason": o.reason} for o in result.overrides],
+        "excluded": [{"path": e.path, "reason": e.reason} for e in result.excluded],
         "suggested_parts": [
             {"path": p.part.path, "kind": p.part.kind} for p in result.suggested_parts
         ],
@@ -102,6 +103,7 @@ def _summary(report: dict[str, Any], failing: Sequence[Finding]) -> str:
     counts = ", ".join(f"{tool} {count}" for tool, count in report["findings"].items())
     lines.append(f"findings: {counts or 'none'}")
     lines += [f"override {o['path']}: {o['reason']}" for o in report["overrides"]]
+    lines += [f"excluded {e['path']}: {e['reason']}" for e in report["excluded"]]
     lines += [
         f"suggested part: {p['path'] or '.'} looks like {p['kind'] or 'an unknown kind'}"
         for p in report["suggested_parts"]

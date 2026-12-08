@@ -32,6 +32,25 @@ class Part(_Model):
         return "" if pure.parts == () else f"{pure.as_posix()}/"
 
 
+class Exclusion(_Model):
+    """Paths left out of the scan. ``path`` is a file, a folder or a pattern."""
+
+    path: str
+    reason: str
+
+    @field_validator("reason")
+    @classmethod
+    def _not_blank(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("reason must not be blank")
+        return value.strip()
+
+    def covers(self, name: str) -> bool:
+        pattern = self.path.rstrip("/")
+        path = PurePosixPath(name)
+        return path.full_match(pattern) or path.full_match(f"{pattern}/**")
+
+
 class OverrideEntry(_Model):
     path: str
     reason: str
@@ -62,6 +81,10 @@ class OverrideEntry(_Model):
 class RepoFile(_Model):
     parts: list[Part] = []
     override: list[OverrideEntry] = []
+    exclude: list[Exclusion] = []
+
+    def excludes(self, name: str) -> bool:
+        return any(entry.covers(name) for entry in self.exclude)
 
 
 def _describe(error: ValidationError) -> str:

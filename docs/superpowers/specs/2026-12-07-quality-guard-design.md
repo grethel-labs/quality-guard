@@ -69,7 +69,7 @@ and known vulnerabilities; quality-guard keeps code and structure quality.
 
 | Job | Tool | Notes |
 |---|---|---|
-| Repository layout, required files, file and folder names | alint | Rust |
+| Repository layout, required files, file and folder names | own check in the core | planned with alint; its source could not be inspected, so it is not used |
 | House patterns (good/bad) in every language, autofix | ast-grep | Rust; the house's own rules are written here |
 | Python lint, format, complexity | ruff | Rust |
 | Python types | ty (1.0) | Rust; needs the repository's dependencies |
@@ -118,7 +118,6 @@ house-rules/
   kinds/<kind>.yaml          # service, web-app, library, cli, infra, docs, ...
   languages/<language>.yaml  # python, typescript, rust, c, shell, ...
   patterns/<language>/*.yml  # ast-grep rule files
-  layout/*.yaml              # alint rule files
 ```
 
 A layer file holds **native tool settings, namespaced by tool**, plus
@@ -156,6 +155,8 @@ override:                    # any rule may be overridden
 - Every rule can be overridden (owner's decision).
 - Each override must carry a `reason`. The report lists every override, so a
   reader sees where a repository differs from the house.
+- `exclude` leaves paths out of the scan (test data, vendored code). Each entry
+  carries a `reason` and is listed in the report.
 - Without the file, quality-guard detects languages and suggests code kinds;
   the suggestion appears in the report.
 
