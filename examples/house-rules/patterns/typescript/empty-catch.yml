@@ -1,0 +1,9 @@
+id: empty-catch
+language: typescript
+severity: error
+message: An error is swallowed. Handle it or say why not.
+rule:
+  kind: catch_clause
+  has:
+    field: body
+    regex: "^\\{\\s*\\}$"

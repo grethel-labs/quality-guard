@@ -1,0 +1,2 @@
+findings:
+  - {rule: C012, path: run.sh, line: 2}

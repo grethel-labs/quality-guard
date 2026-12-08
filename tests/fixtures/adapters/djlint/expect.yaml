@@ -1,0 +1,3 @@
+findings:
+  - {rule: H013, path: templates/page.j2, line: 2}
+  - {rule: H013, path: other/page.j2, line: 2}

@@ -1,0 +1,4 @@
+findings:
+  - {rule: undeclared-dependency, path: src/pkg/low.py, line: 1}
+absent:
+  - {path: src/pkg/high.py}

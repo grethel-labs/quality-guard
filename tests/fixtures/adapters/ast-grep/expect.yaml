@@ -1,0 +1,2 @@
+findings:
+  - {rule: no-print, path: app.py, line: 2, fixable: true}

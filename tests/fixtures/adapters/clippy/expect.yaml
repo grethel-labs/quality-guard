@@ -1,0 +1,2 @@
+findings:
+  - {rule: clippy::needless_return, path: src/lib.rs, line: 2, fixable: true}

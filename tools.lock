@@ -1,0 +1,142 @@
+# Every tool quality-guard runs, with its version. Nothing here is younger than two weeks
+# when it was pinned. container/tools builds the image from this list.
+
+[tools.ast-grep]
+version = "0.51.3"
+source = "pypi"
+package = "ast-grep-cli"
+
+[tools.djangofmt]
+version = "1.1.0"
+source = "pypi"
+
+[tools.djlint]
+version = "1.54.0"
+source = "pypi"
+
+[tools.ruff]
+version = "0.17.6"
+source = "pypi"
+
+[tools.rumdl]
+version = "0.3.5"
+source = "pypi"
+
+[tools.ryl]
+version = "0.30.0"
+source = "pypi"
+
+[tools.sqruff]
+version = "0.44.0"
+source = "pypi"
+
+[tools.tach]
+version = "0.35.3"
+source = "pypi"
+
+[tools.taplo]
+version = "0.9.3"
+source = "pypi"
+
+[tools.ty]
+version = "0.0.109"
+source = "pypi"
+
+[tools.typos]
+version = "1.52.2"
+source = "pypi"
+
+[tools.vulture]
+version = "2.16"
+source = "pypi"
+
+[tools.yamllint]
+version = "1.38.0"
+source = "pypi"
+
+[tools.zizmor]
+version = "1.33.1"
+source = "pypi"
+
+[tools.biome]
+version = "2.6.8"
+source = "npm"
+package = "@biomejs/biome"
+
+[tools.fallow]
+version = "3.48.0"
+source = "npm"
+
+[tools.html-validate]
+version = "11.21.1"
+source = "npm"
+
+[tools.jscpd]
+version = "5.4.3"
+source = "npm"
+
+[tools.oxlint]
+version = "1.95.0"
+source = "npm"
+
+[tools.tsc]
+version = "7.0.2"
+source = "npm"
+package = "typescript"
+
+[tools.actionlint]
+version = "1.7.12"
+source = "release"
+url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_1.7.12_linux_amd64.tar.gz"
+sha256 = "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
+member = "actionlint"
+
+[tools.droast]
+version = "1.7.0"
+source = "release"
+url = "https://github.com/immanuwell/dockerfile-roast/releases/download/1.7.0/droast-linux-x86_64"
+sha256 = "cadb963a040ba2e68641af764f794e5d4fb3371bb9b92255fa5027060b08ea6e"
+
+[tools.hadolint]
+version = "2.15.1"
+source = "release"
+url = "https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64"
+sha256 = "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507"
+
+[tools.kingfisher]
+version = "2.20.0"
+source = "release"
+url = "https://github.com/mongodb/kingfisher/releases/download/v2.20.0/kingfisher-linux-x64.tgz"
+sha256 = "825a5e89cdf6c0d52e85bf029061f76ad6ba7cc6e55406c6eb9f68572ee6b774"
+member = "kingfisher"
+
+[tools.shellcheck]
+version = "0.11.0"
+source = "release"
+url = "https://github.com/koalaman/shellcheck/releases/download/v0.11.0/shellcheck-v0.11.0.linux.x86_64.tar.xz"
+sha256 = "8c3be12b05d5c177a04c29e3c78ce89ac86f1595681cab149b65b97c4e227198"
+member = "shellcheck-v0.11.0/shellcheck"
+
+[tools.shuck]
+version = "0.2.11"
+source = "release"
+url = "https://github.com/ewhauser/shuck/releases/download/v0.2.11/shuck-cli-x86_64-unknown-linux-musl.tar.xz"
+sha256 = "539649355bed7d9dd32c83d622f3568cf63457d5119fe7dc295515e0ede48297"
+member = "shuck-cli-x86_64-unknown-linux-musl/shuck"
+
+# From the Rust and Debian base images.
+[tools.clippy]
+version = "1.99.1"
+source = "image"
+
+[tools.rustfmt]
+version = "1.99.1"
+source = "image"
+
+[tools.clang-tidy]
+version = "debian trixie"
+source = "distribution"
+
+[tools.clang-format]
+version = "debian trixie"
+source = "distribution"

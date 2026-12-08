@@ -1,0 +1,27 @@
+ruff:
+  line-length: 100
+  src: [., src, tests, scripts]
+  select: [E, F, I, B, UP, S, SIM, RUF, C90]
+  ignore: [E501, RUF001, RUF012, B008, SIM102, S101, S603]
+  warn-rules: [C901, RUF100, RUF005, S607, I001]
+  mccabe:
+    max-complexity: 15
+  per-file-ignores:
+    "**/tests/**": [S, SIM115, C90]
+ruff-format:
+  line-length: 100
+  level: warning
+ty:
+  level: warning
+vulture:
+  min-confidence: 60
+  ignore-names: [model_config, cls]
+  ignore-decorators: ["@field_validator", "@model_validator"]
+  level: warning
+patterns:
+  - patterns/python/bare-except.yml
+  - patterns/python/silenced-exception.yml
+  - patterns/python/mutable-default.yml
+  - patterns/python/eval-call.yml
+  - patterns/python/shell-true.yml
+  - patterns/python/print-call.yml

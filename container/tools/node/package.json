@@ -1,0 +1,12 @@
+{
+  "name": "quality-guard-tools",
+  "private": true,
+  "dependencies": {
+    "@biomejs/biome": "2.6.8",
+    "fallow": "3.48.0",
+    "html-validate": "11.21.1",
+    "jscpd": "5.4.3",
+    "oxlint": "1.95.0",
+    "typescript": "7.0.2"
+  }
+}

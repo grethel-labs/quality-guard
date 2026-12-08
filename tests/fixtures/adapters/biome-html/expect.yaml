@@ -1,0 +1,2 @@
+findings:
+  - {rule: lint/a11y/useHtmlLang, path: page.html, line: 2}

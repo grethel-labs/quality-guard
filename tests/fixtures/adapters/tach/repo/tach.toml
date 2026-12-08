@@ -1,0 +1,4 @@
+source_roots = ["src"]
+[[modules]]
+path = "pkg.low"
+depends_on = ["pkg.high"]

@@ -1,0 +1,2 @@
+findings:
+  - {rule: invalid-assignment, path: svc/app.py, line: 1}

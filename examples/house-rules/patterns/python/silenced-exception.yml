@@ -1,0 +1,7 @@
+id: silenced-exception
+language: python
+severity: warning
+message: An exception is swallowed. Handle it or say why not.
+rule:
+  kind: except_clause
+  regex: ":\\s*(pass|\\.\\.\\.)\\s*$"

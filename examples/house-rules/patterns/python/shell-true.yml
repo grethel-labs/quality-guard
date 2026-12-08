@@ -1,0 +1,7 @@
+id: shell-true
+language: python
+severity: error
+message: Pass the arguments as a list instead of using a shell.
+rule:
+  kind: keyword_argument
+  regex: "^shell\\s*=\\s*True$"

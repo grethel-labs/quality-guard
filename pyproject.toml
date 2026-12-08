@@ -9,6 +9,7 @@ dynamic = ["version"]
 dependencies = [
     "pydantic>=2.10",
     "pyyaml>=6.0",
+    "tomli-w>=1.0",
 ]
 
 [project.scripts]
@@ -55,6 +56,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "PT", "PL", "N
 ignore = [
     "PLR2004", # magic values are clearer inline
     "PLR0913", # adapters and the scan take what they need
+    "S603", # flags every subprocess call with a variable; no call here uses a shell
     "S101", # asserts are used in tests and for internal invariants
 ]
 
@@ -67,14 +69,15 @@ ignore = [
 python_version = "3.13"
 strict = true
 files = ["src", "tests"]
-mypy_path = ["src", "tests"]
+mypy_path = ["src", "tests", "scripts"]
 explicit_package_bases = true
 exclude = ["tests/fixtures/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not tools'"
+markers = ["tools: runs the real tools; scripts/tools_image.sh test"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]

@@ -1,0 +1,1 @@
+copy = "@@GITHUB_TOKEN@@"

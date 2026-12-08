@@ -1,0 +1,4 @@
+# Rules for code of the kind "web-app".
+tsc:
+  compilerOptions:
+    types: [vite/client]

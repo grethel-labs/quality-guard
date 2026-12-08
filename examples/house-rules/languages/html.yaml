@@ -1,0 +1,2 @@
+html-validate:
+  extends: ["html-validate:standard", "html-validate:a11y"]

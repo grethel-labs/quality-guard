@@ -1,0 +1,3 @@
+parts:
+- path: svc
+  kind: library

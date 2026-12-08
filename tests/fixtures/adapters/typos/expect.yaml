@@ -1,0 +1,3 @@
+findings:
+  - {rule: typo, path: notes.md, line: 1, fixable: true}
+absent: []

@@ -1,0 +1,2 @@
+findings:
+  - {rule: clang-analyzer-security.insecureAPI.strcpy, path: copy.c, line: 4}

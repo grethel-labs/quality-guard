@@ -1,0 +1,2 @@
+findings:
+  - {rule: expression, path: .github/workflows/ci.yml, line: 6}

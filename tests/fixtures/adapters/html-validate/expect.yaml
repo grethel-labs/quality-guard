@@ -1,0 +1,2 @@
+findings:
+  - {rule: element-required-attributes, path: page.html, line: 2}

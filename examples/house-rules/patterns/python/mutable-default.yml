@@ -1,0 +1,14 @@
+id: mutable-default
+language: python
+severity: error
+message: A mutable default is shared between calls.
+rule:
+  any:
+    - kind: default_parameter
+    - kind: typed_default_parameter
+  has:
+    field: value
+    any:
+      - kind: list
+      - kind: dictionary
+      - kind: set

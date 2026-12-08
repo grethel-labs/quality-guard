@@ -1,0 +1,35 @@
+oxlint:
+  warn-rules: [eslint/no-unused-vars]
+  categories:
+    correctness: error
+    suspicious: warn
+  rules:
+    no-debugger: error
+    eslint/no-eval: error
+    max-depth: [warn, 4]
+    max-lines-per-function: [warn, 150]
+biome-format:
+  formatter:
+    indentStyle: space
+    indentWidth: 2
+    lineWidth: 100
+  level: warning
+fallow: {level: warning}
+tsc:
+  compilerOptions:
+    target: es2022
+    lib: [es2023, dom, dom.iterable]
+    module: esnext
+    moduleResolution: bundler
+    jsx: react-jsx
+    strict: true
+    noUnusedLocals: true
+    noUnusedParameters: true
+    noFallthroughCasesInSwitch: true
+    skipLibCheck: true
+patterns:
+  - patterns/typescript/any-type.yml
+  - patterns/typescript/non-null-assertion.yml
+  - patterns/typescript/empty-catch.yml
+  - patterns/typescript/inner-html.yml
+  - patterns/typescript/console-log.yml

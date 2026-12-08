@@ -1,0 +1,6 @@
+id: print-call
+language: python
+severity: warning
+message: Use the logger; print is for command line output.
+rule:
+  pattern: print($$$)

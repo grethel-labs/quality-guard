@@ -344,7 +344,7 @@ Markers and the tool they belong to:
 | dockerfile | `# hadolint ignore=` | hadolint |
 | markdown | `<!-- rumdl-disable`, `<!-- markdownlint-disable` | rumdl |
 | yaml/github-actions | `# yamllint disable`, `# zizmor: ignore` | yamllint / zizmor |
-| any | `typos: ignore`, `kingfisher:ignore` | typos / kingfisher |
+| any | `typos: ignore`, the kingfisher ignore comment | typos / kingfisher |
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -464,7 +464,7 @@ async def test_failure_is_an_error_not_clean(house, repo):
         await scan(repo, house, Mode.FULL, FakeExecutor(timeout_for={"b"}), adapters=[fake("a"), fake("b")], trials={})
     assert err.value.problems == ["b: timed out"]
 
-async def test_unparseable_output_is_an_error(house, repo): ...   # parse raises AdapterError -> ScanError "a: <message>"
+async def test_unparsable_output_is_an_error(house, repo): ...   # parse raises AdapterError -> ScanError "a: <message>"
 
 async def test_check_mode_files_scope_gets_only_existing_changed_files(house, git_repo):
     # a.py changed, b.py deleted, c.py renamed to d.py

@@ -1,0 +1,2 @@
+findings:
+  - {rule: DF001, path: Dockerfile, line: 1}

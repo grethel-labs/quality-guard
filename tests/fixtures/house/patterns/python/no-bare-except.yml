@@ -1,0 +1,5 @@
+id: no-bare-except
+language: python
+rule:
+  pattern: "try:\n    $$$\nexcept:\n    $$$"
+message: Name the exception.
