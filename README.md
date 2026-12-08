@@ -65,9 +65,9 @@ Tried on 2026-12-08, full scan with the example rules in the tools image:
 
 | Repository | Tools that ran | Time | Findings failing `all-clean` |
 |---|---|---|---|
-| quality-guard | 20 | 4.6 s | none |
-| repo-guard | 26 | 4.8 s | 27 comments that switch a check off |
-| opstend | 22 | 7.2 s | 777 such comments, 1 password in a test URL |
+| quality-guard | 20 | 4.7 s | none |
+| repo-guard | 26 | 4.9 s | 27 comments that switch a check off |
+| opstend | 22 | 8.9 s | 777 such comments, 2 dummy passwords in test URLs, 1 file name |
 
 A check of one changed file in opstend took 4 s (8 s including container start), against
 a goal of under 60 s.
