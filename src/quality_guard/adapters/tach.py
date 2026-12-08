@@ -11,8 +11,10 @@ import shutil
 from pathlib import Path
 from typing import Any
 
+import tomli_w
+
 from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit, Scope
-from quality_guard.adapters.common import expect_exit, read_json, settings, write_toml
+from quality_guard.adapters.common import expect_exit, read_json, settings
 from quality_guard.execute import ProcessResult
 from quality_guard.findings import Finding
 
@@ -41,9 +43,7 @@ class Tach(BaseAdapter):
         config = settings(unit, self.name)
         config.pop("level", None)
         project.mkdir(exist_ok=True)
-        (project / "tach.toml").write_text(
-            write_toml(unit, "tach.toml", config).read_text(encoding="utf-8"), encoding="utf-8"
-        )
+        (project / "tach.toml").write_text(tomli_w.dumps(config), encoding="utf-8")
 
     def argv(self, unit: RunUnit) -> list[str]:
         return ["tach", "check", "--output", "json"]
