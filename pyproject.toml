@@ -1,0 +1,80 @@
+[project]
+name = "quality-guard"
+description = "Enforces one house standard for repository structure, logic structure and code rules"
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE"]
+requires-python = ">=3.13"
+dynamic = ["version"]
+dependencies = [
+    "pydantic>=2.10",
+    "pyyaml>=6.0",
+]
+
+[project.scripts]
+quality-guard = "quality_guard.cli:main"
+
+[project.urls]
+Repository = "https://github.com/grethel-labs/quality-guard"
+
+[dependency-groups]
+dev = [
+    "jsonschema>=4.23",
+    "mypy>=1.15",
+    "pytest>=8.3",
+    "pytest-asyncio>=0.25",
+    "ruff>=0.9",
+    "types-jsonschema>=4.23",
+    "types-pyyaml>=6.0",
+]
+
+[build-system]
+requires = ["hatchling==1.33.0"]
+build-backend = "hatchling.build"
+
+[tool.hatch.version]
+path = "src/quality_guard/__init__.py"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/quality_guard"]
+
+[tool.uv]
+# Only releases that have been public for at least two weeks are resolved.
+# Raise this date deliberately when updating dependencies.
+exclude-newer = "2026-11-24T00:00:00Z"
+
+[tool.ruff]
+line-length = 100
+target-version = "py313"
+src = ["src", "tests", "scripts"]
+# Plans and designs hold sketches, not code that runs.
+extend-exclude = ["tests/fixtures", "docs/superpowers"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "PT", "PL", "N", "A", "T20", "DTZ"]
+ignore = [
+    "PLR2004", # magic values are clearer inline
+    "PLR0913", # adapters and the scan take what they need
+    "S101", # asserts are used in tests and for internal invariants
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["S", "PLC0415", "T20"]
+"scripts/**" = ["T20", "S"]
+"src/quality_guard/cli.py" = ["T20"]
+
+[tool.mypy]
+python_version = "3.13"
+strict = true
+files = ["src", "tests"]
+mypy_path = ["src", "tests"]
+explicit_package_bases = true
+exclude = ["tests/fixtures/"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-q"
+asyncio_mode = "auto"
+asyncio_default_fixture_loop_scope = "function"
+filterwarnings = ["error"]

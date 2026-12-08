@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
+dist/
+build/
+*.egg-info/
+
+# Data, caches and local keys are never committed
+/data/
+.cache/
+*.db
+
+# Plan workspace
+.superpowers/
+
+# Editors
+.idea/
+.vscode/
