@@ -1,0 +1,3 @@
+ruff:
+  select: [F]
+  line-length: 100

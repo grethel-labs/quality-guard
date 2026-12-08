@@ -88,10 +88,13 @@ class BaseAdapter:
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         raise NotImplementedError
 
-    @staticmethod
-    def file_arguments(unit: RunUnit) -> list[str]:
-        """The files as arguments; ``./`` keeps a name from being read as an option."""
-        return [f"./{name}" for name in unit.files]
+    def file_arguments(self, unit: RunUnit) -> list[str]:
+        """The files as arguments, as seen from the folder the tool runs in.
+
+        ``./`` keeps a name from being read as an option.
+        """
+        prefix = unit.part_path if self.scope == "part" else ""
+        return [f"./{name.removeprefix(prefix)}" for name in unit.files]
 
     def relative(self, path: str, unit: RunUnit) -> str | None:
         """A path a tool printed, relative to the checkout; ``None`` if outside it."""

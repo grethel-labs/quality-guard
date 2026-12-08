@@ -1,0 +1,6 @@
+[project]
+name = "x"
+version = "1"
+
+[tool.ty.rules]
+invalid-assignment = "ignore"

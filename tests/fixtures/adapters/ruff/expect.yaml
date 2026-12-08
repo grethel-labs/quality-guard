@@ -1,0 +1,3 @@
+findings:
+  - {rule: F401, path: app.py, line: 1, fixable: true}
+  - {rule: F821, path: app.py, line: 2}

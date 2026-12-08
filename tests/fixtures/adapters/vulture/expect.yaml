@@ -1,0 +1,2 @@
+findings:
+  - {rule: unused-function, path: app.py, line: 1}

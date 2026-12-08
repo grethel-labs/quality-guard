@@ -1,0 +1,7 @@
+tach:
+  source_roots: [src]
+  modules:
+    - path: pkg.high
+      depends_on: [pkg.low]
+    - path: pkg.low
+      depends_on: []
