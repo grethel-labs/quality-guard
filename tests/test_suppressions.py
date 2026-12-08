@@ -1,0 +1,62 @@
+import pytest
+
+from quality_guard.suppressions import find_suppressions
+
+
+def test_noqa_is_a_finding() -> None:
+    [finding] = find_suppressions("a.py", "x = 1\nimport os  # noqa: F401\n", "python", ())
+    assert (finding.rule, finding.line, finding.tool) == ("house/suppression", 2, "house")
+    assert "ruff" in finding.message
+
+
+def test_allowed_code_passes() -> None:
+    assert find_suppressions("a.py", "import os  # noqa: F401\n", "python", ("ruff:F401",)) == []
+
+
+def test_every_code_has_to_be_allowed() -> None:
+    assert find_suppressions("a.py", "x  # noqa: F401,E501\n", "python", ("ruff:F401",))
+
+
+def test_marker_without_codes_needs_a_wildcard() -> None:
+    assert find_suppressions("a.py", "x  # noqa\n", "python", ("ruff:F401",))
+    assert find_suppressions("a.py", "x  # noqa\n", "python", ("ruff:*",)) == []
+
+
+def test_wildcard_allows_tool() -> None:
+    text = "# shellcheck disable=SC2086\n"
+    assert find_suppressions("a.sh", text, "shell", ("shellcheck:*",)) == []
+
+
+def test_marker_inside_string_still_counts() -> None:
+    # Conservative on purpose: a suppression cannot hide in a string either.
+    assert find_suppressions("a.py", "s = '# noqa'\n", "python", ())
+
+
+@pytest.mark.parametrize(
+    ("language", "line", "tool"),
+    [
+        ("python", "x = f()  # type: ignore[arg-type]", "ty"),
+        ("python", "x = f()  # ty: ignore", "ty"),
+        ("typescript", "// oxlint-disable-next-line no-console", "oxlint"),
+        ("javascript", "/* eslint-disable */", "oxlint"),
+        ("css", "/* biome-ignore lint: x */", "biome"),
+        ("typescript", "// @ts-expect-error", "tsc"),
+        ("rust", "#[allow(dead_code)]", "clippy"),
+        ("rust", "#![allow(clippy::pedantic)]", "clippy"),
+        ("c", "int x; // NOLINTNEXTLINE(bugprone-x)", "clang-tidy"),
+        ("dockerfile", "# hadolint ignore=DL3008", "hadolint"),
+        ("markdown", "<!-- rumdl-disable MD013 -->", "rumdl"),
+        ("markdown", "<!-- markdownlint-disable -->", "rumdl"),
+        ("yaml", "# yamllint disable-line", "yamllint"),
+        ("github-actions", "x: y # zizmor: ignore[unpinned-uses]", "zizmor"),
+        ("toml", "# typos: ignore", "typos"),
+        ("json", '"k": "v" // kingfisher:ignore', "kingfisher"),
+    ],
+)
+def test_markers_are_known(language: str, line: str, tool: str) -> None:
+    [finding] = find_suppressions("f", f"{line}\n", language, ())
+    assert tool in finding.message
+
+
+def test_marker_of_another_language_does_not_count() -> None:
+    assert find_suppressions("a.md", "Use `# noqa` sparingly.\n", "markdown", ()) == []
