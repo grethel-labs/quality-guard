@@ -2,4 +2,3 @@ typos:
   enabled: true
 house:
   gate: new-findings
-layout: [layout/base.yaml]

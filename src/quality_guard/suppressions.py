@@ -24,6 +24,7 @@ _CODES = r"(?P<codes>[A-Za-z][\w/-]*(?:\s*,\s*[A-Za-z][\w/-]*)*)"
 _SCRIPT = (
     _marker("oxlint", r"(?:oxlint|eslint)-disable(?:-next-line|-line)?"),
     _marker("biome", r"biome-ignore"),
+    _marker("biome-format", r"prettier-ignore"),
 )
 _ACTIONS = (
     _marker("yamllint", r"#\s*yamllint disable"),
@@ -34,16 +35,29 @@ _MARKERS: dict[str, tuple[_Marker, ...]] = {
     "python": (
         _marker("ruff", r"#\s*(?:ruff:\s*)?noqa(?::\s*" + _CODES + r")?"),
         _marker("ty", r"#\s*(?:type|ty):\s*ignore(?:\[" + _CODES + r"\])?"),
+        _marker("ruff-format", r"#\s*(?:fmt|yapf):\s*(?:off|skip|disable)"),
     ),
     "typescript": (*_SCRIPT, _marker("tsc", r"@ts-(?:ignore|expect-error|nocheck)")),
     "javascript": (*_SCRIPT, _marker("tsc", r"@ts-(?:ignore|expect-error|nocheck)")),
-    "css": (_marker("biome", r"biome-ignore"),),
+    "css": (_marker("biome", r"biome-ignore"), _marker("biome-format", r"prettier-ignore")),
     "json": (_marker("biome", r"biome-ignore"),),
-    "rust": (_marker("clippy", r"#!?\[\s*allow\(\s*(?P<codes>[\w:]+(?:\s*,\s*[\w:]+)*)?"),),
-    "c": (_marker("clang-tidy", r"NOLINT(?:NEXTLINE|BEGIN)?(?:\(" + _CODES + r"\))?"),),
+    "rust": (
+        _marker("clippy", r"#!?\[\s*allow\(\s*(?P<codes>[\w:]+(?:\s*,\s*[\w:]+)*)?"),
+        _marker("rustfmt", r"rustfmt::skip"),
+    ),
+    "c": (
+        _marker("clang-tidy", r"NOLINT(?:NEXTLINE|BEGIN)?(?:\(" + _CODES + r"\))?"),
+        _marker("clang-format", r"clang-format\s+off"),
+    ),
     "shell": (_marker("shellcheck", r"#\s*shellcheck\s+disable=" + _CODES),),
     "dockerfile": (_marker("hadolint", r"#\s*hadolint\s+(?:global\s+)?ignore=" + _CODES),),
     "markdown": (_marker("rumdl", r"<!--\s*(?:rumdl|markdownlint)-disable"),),
+    "jinja": (_marker("djlint", r"djlint:\s*off"),),
+    "html": (
+        _marker("html-validate", r"html-validate-disable"),
+        _marker("djlint", r"djlint:\s*off"),
+    ),
+    "sql": (_marker("sqruff", r"--\s*(?:noqa|sqlfluff:)"),),
     "yaml": _ACTIONS,
     "github-actions": _ACTIONS,
 }
@@ -51,6 +65,7 @@ _MARKERS: dict[str, tuple[_Marker, ...]] = {
 _ANY_LANGUAGE = (
     _marker("typos", r"typos:\s*ignore"),
     _marker("kingfisher", r"kingfisher:\s*ignore"),
+    _marker("ast-grep", r"ast-grep-ignore"),
 )
 
 

@@ -60,3 +60,22 @@ def test_markers_are_known(language: str, line: str, tool: str) -> None:
 
 def test_marker_of_another_language_does_not_count() -> None:
     assert find_suppressions("a.md", "Use `# noqa` sparingly.\n", "markdown", ()) == []
+
+
+@pytest.mark.parametrize(
+    ("language", "line", "tool"),
+    [
+        ("python", "x = 1  # ast-grep-ignore", "ast-grep"),
+        ("typescript", "// ast-grep-ignore: no-any", "ast-grep"),
+        ("python", "# fmt: off", "ruff-format"),
+        ("rust", "#[rustfmt::skip]", "rustfmt"),
+        ("c", "// clang-format off", "clang-format"),
+        ("jinja", "{# djlint:off H006 #}", "djlint"),
+        ("html", "<!-- html-validate-disable-next void -->", "html-validate"),
+        ("css", "/* prettier-ignore */", "biome-format"),
+        ("sql", "select 1 -- noqa: LT01", "sqruff"),
+    ],
+)
+def test_further_markers(language: str, line: str, tool: str) -> None:
+    [finding] = find_suppressions("f", f"{line}\n", language, ())
+    assert tool in finding.message

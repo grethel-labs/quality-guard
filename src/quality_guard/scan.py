@@ -28,6 +28,7 @@ from quality_guard.detect import (
 )
 from quality_guard.execute import Executor, ProcessResult
 from quality_guard.findings import Finding, with_fingerprints
+from quality_guard.layout import check_layout
 from quality_guard.rules.effective import effective_rules
 from quality_guard.rules.house import HouseRules
 from quality_guard.rules.repofile import OverrideEntry, RepoFile, load_repo_file
@@ -241,7 +242,7 @@ class _Run:
             )
             adapter.render(run)
             result = await self._execute(adapter, adapter.argv(run), adapter.cwd(run))
-            return adapter.parse(result, run)
+            return _with_level(adapter.parse(result, run), unit.rules.get(adapter.name))
 
     def _key(self, adapter: Adapter, unit: _Unit, name: str) -> str:
         config = json.dumps(
@@ -256,6 +257,14 @@ class _Run:
             hashlib.sha256(config.encode()).hexdigest(),
             file_hash.hexdigest(),
         )
+
+
+def _with_level(findings: list[Finding], section: object) -> list[Finding]:
+    """A tool whose rules set ``level`` reports all its findings at that level."""
+    level = section.get("level") if isinstance(section, Mapping) else None
+    if level not in ("error", "warning", "note"):
+        return findings
+    return [replace(finding, level=level) for finding in findings]
 
 
 def _first_line(text: str) -> str:
@@ -303,6 +312,12 @@ def _suppressions(repository: _Repository) -> list[Finding]:
     return findings
 
 
+def _layout(repository: _Repository) -> list[Finding]:
+    kind = next((p.part.kind for p in repository.parts if p.part.path == ""), "")
+    files = [name for part in repository.parts for name in part.files]
+    return check_layout(files, repository.rules(kind))
+
+
 async def scan(
     checkout: Path,
     house: HouseRules,
@@ -327,7 +342,7 @@ async def scan(
         *(run.tool(adapter) for adapter in adapters), return_exceptions=True
     )
 
-    findings = _suppressions(repository)
+    findings = _suppressions(repository) + _layout(repository)
     trial_findings: list[Finding] = []
     problems: list[str] = []
     for adapter, outcome in zip(adapters, outcomes, strict=True):
