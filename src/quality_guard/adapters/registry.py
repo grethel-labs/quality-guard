@@ -4,14 +4,18 @@ from __future__ import annotations
 
 from collections.abc import Mapping
 
+from quality_guard.adapters.actionlint import Actionlint
 from quality_guard.adapters.ast_grep import AstGrep
 from quality_guard.adapters.base import Adapter
+from quality_guard.adapters.hadolint import Hadolint
 from quality_guard.adapters.jscpd import Jscpd
 from quality_guard.adapters.kingfisher import Kingfisher
 from quality_guard.adapters.rumdl import Rumdl
+from quality_guard.adapters.shellcheck import Shellcheck
 from quality_guard.adapters.taplo import Taplo, TaploFormat
 from quality_guard.adapters.typos import Typos
 from quality_guard.adapters.yamllint import Yamllint
+from quality_guard.adapters.zizmor import Zizmor
 
 ADAPTERS: tuple[Adapter, ...] = (
     AstGrep(),
@@ -22,6 +26,10 @@ ADAPTERS: tuple[Adapter, ...] = (
     TaploFormat(),
     Typos(),
     Yamllint(),
+    Zizmor(),
+    Actionlint(),
+    Hadolint(),
+    Shellcheck(),
 )
 
 # A tool on trial, and the established tool it is compared with.

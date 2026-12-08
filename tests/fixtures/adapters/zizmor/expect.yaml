@@ -1,0 +1,2 @@
+findings:
+  - {rule: zizmor/dangerous-triggers, path: .github/workflows/ci.yml, line: 1}

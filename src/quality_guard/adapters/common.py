@@ -12,6 +12,7 @@ import yaml
 
 from quality_guard.adapters.base import AdapterError, RunUnit
 from quality_guard.execute import ProcessResult
+from quality_guard.findings import Level
 
 
 def settings(unit: RunUnit, section: str) -> dict[str, Any]:
@@ -64,3 +65,8 @@ def read_first_json(text: str) -> Any:
 
 def read_json_lines(text: str) -> list[Any]:
     return [read_json(line) for line in text.splitlines() if line.strip()]
+
+
+def strict_level(level: str) -> Level:
+    """A tool's own severity: error and warning fail the gate, anything weaker warns."""
+    return "error" if level in ("error", "warning") else "warning"

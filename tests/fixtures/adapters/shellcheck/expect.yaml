@@ -1,0 +1,4 @@
+findings:
+  - {rule: SC2045, path: run.sh, line: 2}
+absent:
+  - {rule: SC2035, path: run.sh}
