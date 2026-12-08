@@ -12,10 +12,22 @@ import urllib.request
 from pathlib import Path
 
 
+def opener() -> urllib.request.OpenerDirector:
+    """Opens https and nothing else, so a redirect cannot lead to a file or plain http."""
+    only = urllib.request.OpenerDirector()
+    for handler in (
+        urllib.request.HTTPSHandler,
+        urllib.request.HTTPRedirectHandler,
+        urllib.request.HTTPErrorProcessor,
+        urllib.request.HTTPDefaultErrorHandler,
+        urllib.request.UnknownHandler,
+    ):
+        only.add_handler(handler())
+    return only
+
+
 def fetch(url: str, sha256: str) -> bytes:
-    if not url.startswith("https://"):
-        raise SystemExit(f"{url}: only https")
-    with urllib.request.urlopen(url, timeout=300) as response:
+    with opener().open(url, timeout=300) as response:
         data: bytes = response.read()
     found = hashlib.sha256(data).hexdigest()
     if found != sha256:

@@ -2,8 +2,10 @@
 
 from __future__ import annotations
 
+import io
 import re
-from collections.abc import Collection
+import tokenize
+from collections.abc import Collection, Iterator
 from dataclasses import dataclass
 
 from quality_guard.findings import Finding
@@ -63,9 +65,11 @@ _MARKERS: dict[str, tuple[_Marker, ...]] = {
     "github-actions": _ACTIONS,
 }
 
+# Tools that find their marker anywhere on a line, also outside comments.
+_ANYWHERE = (_marker("kingfisher", r"kingfisher:\s*ignore"),)
+
 _ANY_LANGUAGE = (
     _marker("typos", r"typos:\s*ignore"),
-    _marker("kingfisher", r"kingfisher:\s*ignore"),
     _marker("ast-grep", r"ast-grep-ignore"),
 )
 
@@ -78,9 +82,11 @@ def find_suppressions(
     ``allowed`` holds entries like ``ruff:E501`` or ``shellcheck:*``.
     """
     markers = _MARKERS.get(language, ()) + _ANY_LANGUAGE
+    places = [(number, line, markers) for number, line in _searched(text, language)]
+    places += [(number, line, _ANYWHERE) for number, line in enumerate(text.splitlines(), start=1)]
     findings = []
-    for number, line in enumerate(text.splitlines(), start=1):
-        for marker in markers:
+    for number, line, wanted in sorted(places, key=lambda place: place[0]):
+        for marker in wanted:
             match = marker.pattern.search(line)
             if not match or _is_allowed(marker.tool, match, allowed):
                 continue
@@ -94,6 +100,31 @@ def find_suppressions(
                 )
             )
     return findings
+
+
+def _searched(text: str, language: str) -> Iterator[tuple[int, str]]:
+    """The places where a tool would read a marker, as (line number, text)."""
+    if language == "python":
+        try:
+            tokens = list(tokenize.generate_tokens(io.StringIO(text).readline))
+        except (tokenize.TokenError, SyntaxError, ValueError):
+            pass  # not valid Python: search every line
+        else:
+            yield from ((t.start[0], t.string) for t in tokens if t.type == tokenize.COMMENT)
+            return
+    fence = ""
+    for number, line in enumerate(text.splitlines(), start=1):
+        if language == "markdown":
+            # A marker shown as an example in code switches nothing off.
+            mark = line.lstrip()[:3]
+            if mark in ("```", "~~~") and fence in ("", mark):
+                fence = "" if fence else mark
+                continue
+            if fence:
+                continue
+            yield number, re.sub(r"`[^`]*`", "", line)
+        else:
+            yield number, line
 
 
 def _is_allowed(tool: str, match: re.Match[str], allowed: Collection[str]) -> bool:

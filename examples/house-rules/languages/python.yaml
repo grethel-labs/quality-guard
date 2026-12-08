@@ -1,5 +1,6 @@
 ruff:
   line-length: 100
+  src: [., src, tests, scripts]
   select: [E, F, I, B, UP, S, SIM, RUF, C90]
   ignore: [E501, RUF001, RUF012, B008, SIM102, S101, S603]
   mccabe:
@@ -12,6 +13,8 @@ ty:
   level: warning
 vulture:
   min-confidence: 60
+  ignore-names: [model_config, cls]
+  ignore-decorators: ["@field_validator", "@model_validator"]
   level: warning
 patterns:
   - patterns/python/bare-except.yml

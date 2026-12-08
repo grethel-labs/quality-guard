@@ -27,9 +27,9 @@ def test_wildcard_allows_tool() -> None:
     assert find_suppressions("a.sh", text, "shell", ("shellcheck:*",)) == []
 
 
-def test_marker_inside_string_still_counts() -> None:
-    # Conservative on purpose: a suppression cannot hide in a string either.
-    assert find_suppressions("a.py", "s = '# noqa'\n", "python", ())
+def test_a_secret_scanner_marker_counts_anywhere_on_a_line() -> None:
+    # kingfisher does not tell code from comment, so neither do we.
+    assert find_suppressions("a.py", "s = 'kingfisher:ignore'\n", "python", ())
 
 
 @pytest.mark.parametrize(
@@ -89,3 +89,19 @@ def test_fallow_marker() -> None:
 def test_rust_expect_is_a_suppression_too() -> None:
     [finding] = find_suppressions("a.rs", "#[expect(clippy::ptr_arg)]\n", "rust", ())
     assert "clippy" in finding.message
+
+
+def test_python_markers_count_only_in_comments() -> None:
+    text = 'a = "# noqa"\nb = r"""\n# type: ignore\n"""\nc = 1  # noqa\n'
+    assert [f.line for f in find_suppressions("a.py", text, "python", ())] == [5]
+
+
+def test_python_that_does_not_parse_is_still_searched() -> None:
+    text = 'x = (\n"""\ny = 1  # noqa\n'
+    assert [f.line for f in find_suppressions("a.py", text, "python", ())] == [3]
+
+
+def test_markdown_code_is_not_a_suppression() -> None:
+    marker = "<!-- rumdl-disable -->"
+    text = f"```text\n{marker}\n```\nUse `{marker}` to ...\n~~~\n{marker}\n~~~\n{marker}\n"
+    assert [f.line for f in find_suppressions("a.md", text, "markdown", ())] == [8]

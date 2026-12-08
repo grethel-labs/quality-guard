@@ -32,4 +32,4 @@ ENV PATH=/opt/tools/bin:/opt/tools/python/bin:/opt/tools/node/node_modules/.bin:
     CARGO_HOME=/usr/local/cargo \
     LANG=C.UTF-8
 RUN useradd --uid 10001 --create-home guard
-USER guard
+USER 10001

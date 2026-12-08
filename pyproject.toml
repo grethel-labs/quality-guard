@@ -69,7 +69,7 @@ ignore = [
 python_version = "3.13"
 strict = true
 files = ["src", "tests"]
-mypy_path = ["src", "tests"]
+mypy_path = ["src", "tests", "scripts"]
 explicit_package_bases = true
 exclude = ["tests/fixtures/"]
 
