@@ -55,6 +55,7 @@ select = ["E", "F", "W", "I", "B", "UP", "S", "C4", "SIM", "RUF", "PT", "PL", "N
 ignore = [
     "PLR2004", # magic values are clearer inline
     "PLR0913", # adapters and the scan take what they need
+    "S603", # flags every subprocess call with a variable; no call here uses a shell
     "S101", # asserts are used in tests and for internal invariants
 ]
 
