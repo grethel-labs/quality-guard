@@ -18,6 +18,7 @@ from quality_guard.sarif import parse_sarif
 
 
 class Zizmor(BaseAdapter):
+    keys: frozenset[str] | None = frozenset({"rules"})
     name = "zizmor"
     languages = frozenset({"github-actions"})
 

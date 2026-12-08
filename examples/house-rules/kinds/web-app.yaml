@@ -1,2 +1,4 @@
-# Rules for code of the kind "web-app". Empty: the house and language rules apply as they are.
-{}
+# Rules for code of the kind "web-app".
+tsc:
+  compilerOptions:
+    types: [vite/client]

@@ -49,6 +49,7 @@ class _Taplo(BaseAdapter):
 
 
 class Taplo(_Taplo):
+    keys: frozenset[str] | None = frozenset()
     name = "taplo"
     command = ("lint", "--no-schema")
 

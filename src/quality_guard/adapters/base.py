@@ -37,6 +37,7 @@ class Adapter(Protocol):
     timeout: float
     cacheable: bool  # a file's findings depend on that file and the rules only
     required: bool  # not being able to run is a finding, not just a note
+    keys: frozenset[str] | None  # the settings the adapter passes on; None: all of them
 
     def version_argv(self) -> list[str]: ...
     def version_from(self, output: str) -> str: ...
@@ -57,6 +58,7 @@ class BaseAdapter:
     timeout: float = 300
     cacheable: bool = False
     required: bool = False
+    keys: frozenset[str] | None = None
 
     @property
     def section(self) -> str:

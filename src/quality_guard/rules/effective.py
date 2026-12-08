@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from typing import Any
 
+from quality_guard.rules.guard import check_overridden
 from quality_guard.rules.house import ConfigError, HouseRules
 from quality_guard.rules.merge import RuleError, apply_override, merge
 from quality_guard.rules.repofile import REPO_FILE, RepoFile
@@ -20,6 +21,7 @@ def effective_rules(
     rules = merge(house.house, house.kinds.get(kind, {}))
     for language in languages:
         rules = merge(rules, house.languages.get(language, {}))
+    without_overrides = rules
     for index, entry in enumerate(repo.override if repo else []):
         if entry.path.split(".")[0] not in rules:
             continue
@@ -27,4 +29,6 @@ def effective_rules(
             rules = apply_override(rules, entry.to_override())
         except RuleError as error:
             raise ConfigError(f"{REPO_FILE}: override[{index}]: {error}") from error
+    if repo and repo.override:
+        check_overridden(without_overrides, rules, REPO_FILE)
     return rules

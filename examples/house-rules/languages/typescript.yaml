@@ -27,7 +27,6 @@ tsc:
     noUnusedParameters: true
     noFallthroughCasesInSwitch: true
     skipLibCheck: true
-    types: [vite/client]
 patterns:
   - patterns/typescript/any-type.yml
   - patterns/typescript/non-null-assertion.yml

@@ -14,6 +14,7 @@ _FLAGS = {"allow": "-A", "warn": "-W", "deny": "-D"}
 
 
 class Clippy(BaseAdapter):
+    keys: frozenset[str] | None = frozenset({"allow", "warn", "deny", "config"})
     name = "clippy"
     languages = frozenset({"rust"})
     scope: Scope = "part"

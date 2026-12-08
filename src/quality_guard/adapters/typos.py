@@ -17,6 +17,7 @@ _CONFIG = "typos.toml"
 
 
 class Typos(BaseAdapter):
+    keys: frozenset[str] | None = frozenset({"extend-words", "extend-identifiers"})
     cacheable = True
     name = "typos"
 

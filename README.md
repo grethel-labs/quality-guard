@@ -53,7 +53,9 @@ exclude:
     reason: "third-party code, updated by script"
 ```
 
-Every rule can be overridden. Every override and exclusion needs a reason and appears in
+Declare a front end as its own part of kind `web-app`: the example rules add the Vite
+types only there. Every rule can be overridden, except that a repository cannot make a
+tool load code from a path (plugins and the like). Every override and exclusion needs a reason and appears in
 the report. In the rules, `<tool>.enabled: false` switches a tool off, `<tool>.level`
 sets the level of its findings and `<tool>.warn-rules` makes single rules warn only.
 

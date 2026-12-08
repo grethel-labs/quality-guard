@@ -9,6 +9,7 @@ from quality_guard.findings import Finding
 
 
 class Kingfisher(BaseAdapter):
+    keys: frozenset[str] | None = frozenset()
     cacheable = True
     name = "kingfisher"
 

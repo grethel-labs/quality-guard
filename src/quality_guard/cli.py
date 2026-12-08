@@ -193,4 +193,7 @@ def main(argv: list[str] | None = None) -> int:
     except subprocess.CalledProcessError as error:
         detail = (error.stderr or b"").decode(errors="replace").strip()
         print(f"error: {printable(detail or str(error))}", file=sys.stderr)
+    except Exception as error:
+        # A crash must never look like "findings fail the gate".
+        print(f"error: {type(error).__name__}: {printable(str(error))}", file=sys.stderr)
     return 2

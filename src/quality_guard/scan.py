@@ -193,6 +193,7 @@ class _Run:
             )
             if not adapter.applies(probe):
                 continue
+            _check_settings(adapter, unit.rules.get(adapter.name))
             reason = adapter.skip_reason(probe)
             if reason:
                 self.notes.append(f"{adapter.name}: {reason}")
@@ -268,6 +269,19 @@ class _Run:
             hashlib.sha256(config.encode()).hexdigest(),
             file_hash.hexdigest(),
         )
+
+
+def _check_settings(adapter: Adapter, section: object) -> None:
+    """Stop at a setting that would be accepted and then do nothing."""
+    if not isinstance(section, Mapping):
+        return
+    level = section.get("level", "error")
+    if level not in ("error", "warning", "note"):
+        raise AdapterError(f"rules: {adapter.name}.level: has to be error, warning or note")
+    if adapter.keys is not None:
+        unknown = sorted(set(section) - adapter.keys - {"enabled", "level", "warn-rules"})
+        if unknown:
+            raise AdapterError(f"rules: {adapter.name}.{unknown[0]}: this setting has no effect")
 
 
 def _with_level(findings: list[Finding], section: object) -> list[Finding]:

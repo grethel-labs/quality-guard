@@ -133,7 +133,8 @@ def language_of(path: str, head: bytes) -> str | None:
     suffix = pure.suffix.lower()
     if path.startswith(".github/workflows/") and suffix in (".yml", ".yaml"):
         return "github-actions"
-    if pure.name in ("Dockerfile", "Containerfile"):
+    named_so = pure.name.split(".")[0] in ("Dockerfile", "Containerfile")
+    if named_so and suffix not in LANGUAGES:
         return "dockerfile"
     if suffix:
         return LANGUAGES.get(suffix)

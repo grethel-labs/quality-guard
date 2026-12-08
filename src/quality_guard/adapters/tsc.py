@@ -20,6 +20,7 @@ _GLOBAL = re.compile(r"^(?P<level>error|warning) (?P<rule>TS\d+): (?P<message>.*
 
 
 class Tsc(BaseAdapter):
+    keys: frozenset[str] | None = frozenset({"compilerOptions"})
     name = "tsc"
     languages = frozenset({"typescript"})
     scope: Scope = "part"

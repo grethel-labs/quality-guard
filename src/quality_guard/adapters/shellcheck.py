@@ -17,6 +17,7 @@ from quality_guard.findings import Finding
 
 
 class Shellcheck(BaseAdapter):
+    keys: frozenset[str] | None = frozenset({"enable", "exclude"})
     name = "shellcheck"
     languages = frozenset({"shell"})
 

@@ -12,6 +12,7 @@ _FLAGS = {"min-tokens": "--min-tokens", "min-lines": "--min-lines"}
 
 
 class Jscpd(BaseAdapter):
+    keys: frozenset[str] | None = frozenset({"min-tokens", "min-lines"})
     name = "jscpd"
     scope: Scope = "repo"
     languages = frozenset(
