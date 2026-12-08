@@ -1,4 +1,4 @@
-"""The rules that hold for one kind of code in one language."""
+"""The rules that hold for one kind of code in its languages."""
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from quality_guard.rules.repofile import REPO_FILE, RepoFile
 
 
 def effective_rules(
-    house: HouseRules, repo: RepoFile | None, kind: str, language: str
+    house: HouseRules, repo: RepoFile | None, kind: str, *languages: str
 ) -> dict[str, Any]:
     """Merge house, kind, language and the repository's overrides, in that order.
 
@@ -18,7 +18,8 @@ def effective_rules(
     language and is left out here.
     """
     rules = merge(house.house, house.kinds.get(kind, {}))
-    rules = merge(rules, house.languages.get(language, {}))
+    for language in languages:
+        rules = merge(rules, house.languages.get(language, {}))
     for index, entry in enumerate(repo.override if repo else []):
         if entry.path.split(".")[0] not in rules:
             continue

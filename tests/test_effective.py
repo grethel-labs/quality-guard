@@ -13,7 +13,7 @@ def repo_with(house: HouseRules, checkout: Path, text: str) -> RepoFile | None:
 
 
 def test_layers_apply_in_order(house: HouseRules) -> None:
-    rules = effective_rules(house, None, kind="service", language="python")
+    rules = effective_rules(house, None, "service", "python")
     assert rules["ruff"]["mccabe"]["max-complexity"] == 10
     assert rules["typos"]["enabled"] is True
     assert rules["house"] == {"gate": "new-findings", "kind": "service"}
