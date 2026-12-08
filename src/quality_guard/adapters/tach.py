@@ -7,14 +7,13 @@ the part's Python files are copied next to the rendered file and checked there.
 from __future__ import annotations
 
 import re
-import shutil
 from pathlib import Path
 from typing import Any
 
 import tomli_w
 
 from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit, Scope
-from quality_guard.adapters.common import expect_exit, read_json, settings
+from quality_guard.adapters.common import copy_files, expect_exit, read_json, settings
 from quality_guard.execute import ProcessResult
 from quality_guard.findings import Finding
 
@@ -35,14 +34,9 @@ class Tach(BaseAdapter):
         return unit.config_dir / "project"
 
     def render(self, unit: RunUnit) -> None:
-        project = self.cwd(unit)
-        for name in unit.files:
-            target = project / name.removeprefix(unit.part_path)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copyfile(unit.root / name, target)
+        project = copy_files(unit)
         config = settings(unit, self.name)
         config.pop("level", None)
-        project.mkdir(exist_ok=True)
         (project / "tach.toml").write_text(tomli_w.dumps(config), encoding="utf-8")
 
     def argv(self, unit: RunUnit) -> list[str]:

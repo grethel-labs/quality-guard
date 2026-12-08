@@ -1,0 +1,4 @@
+findings:
+  - {rule: format, path: templates/messy.j2, line: 0, fixable: true}
+absent:
+  - {path: templates/ok.j2}

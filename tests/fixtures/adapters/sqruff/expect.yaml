@@ -1,0 +1,2 @@
+findings:
+  - {rule: LT01, path: q.sql, line: 1}

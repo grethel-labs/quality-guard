@@ -43,7 +43,7 @@ _MARKERS: dict[str, tuple[_Marker, ...]] = {
     "css": (_marker("biome", r"biome-ignore"), _marker("biome-format", r"prettier-ignore")),
     "json": (_marker("biome", r"biome-ignore"),),
     "rust": (
-        _marker("clippy", r"#!?\[\s*allow\(\s*(?P<codes>[\w:]+(?:\s*,\s*[\w:]+)*)?"),
+        _marker("clippy", r"#!?\[\s*(?:allow|expect)\(\s*(?P<codes>[\w:]+(?:\s*,\s*[\w:]+)*)?"),
         _marker("rustfmt", r"rustfmt::skip"),
     ),
     "c": (

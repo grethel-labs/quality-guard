@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import shutil
 from collections.abc import Collection, Mapping
 from pathlib import Path
 from typing import Any
@@ -70,3 +71,14 @@ def read_json_lines(text: str) -> list[Any]:
 def strict_level(level: str) -> Level:
     """A tool's own severity: error and warning fail the gate, anything weaker warns."""
     return "error" if level in ("error", "warning") else "warning"
+
+
+def copy_files(unit: RunUnit) -> Path:
+    """The unit's files in a fresh folder, for tools that would read files next to them."""
+    project = unit.config_dir / "project"
+    project.mkdir()
+    for name in unit.files:
+        target = project / name.removeprefix(unit.part_path)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(unit.root / name, target)
+    return project

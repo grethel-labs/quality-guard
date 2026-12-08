@@ -84,3 +84,8 @@ def test_further_markers(language: str, line: str, tool: str) -> None:
 def test_fallow_marker() -> None:
     [finding] = find_suppressions("a.ts", "// fallow-ignore-next-line\n", "typescript", ())
     assert "fallow" in finding.message
+
+
+def test_rust_expect_is_a_suppression_too() -> None:
+    [finding] = find_suppressions("a.rs", "#[expect(clippy::ptr_arg)]\n", "rust", ())
+    assert "clippy" in finding.message

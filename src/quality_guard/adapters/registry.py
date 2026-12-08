@@ -8,6 +8,9 @@ from quality_guard.adapters.actionlint import Actionlint
 from quality_guard.adapters.ast_grep import AstGrep
 from quality_guard.adapters.base import Adapter
 from quality_guard.adapters.biome import BiomeFormat
+from quality_guard.adapters.clang import ClangFormat, ClangTidy
+from quality_guard.adapters.clippy import Clippy
+from quality_guard.adapters.djlint import Djlint, DjlintFormat
 from quality_guard.adapters.fallow import Fallow
 from quality_guard.adapters.hadolint import Hadolint
 from quality_guard.adapters.html_validate import HtmlValidate
@@ -16,7 +19,9 @@ from quality_guard.adapters.kingfisher import Kingfisher
 from quality_guard.adapters.oxlint import Oxlint
 from quality_guard.adapters.ruff import Ruff, RuffFormat
 from quality_guard.adapters.rumdl import Rumdl
+from quality_guard.adapters.rustfmt import Rustfmt
 from quality_guard.adapters.shellcheck import Shellcheck
+from quality_guard.adapters.sqruff import Sqruff
 from quality_guard.adapters.tach import Tach
 from quality_guard.adapters.taplo import Taplo, TaploFormat
 from quality_guard.adapters.tsc import Tsc
@@ -49,6 +54,13 @@ ADAPTERS: tuple[Adapter, ...] = (
     Fallow(),
     Tsc(),
     HtmlValidate(),
+    Clippy(),
+    Rustfmt(),
+    ClangTidy(),
+    ClangFormat(),
+    Djlint(),
+    DjlintFormat(),
+    Sqruff(),
 )
 
 # A tool on trial, and the established tool it is compared with.
