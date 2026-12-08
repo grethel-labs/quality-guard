@@ -9,6 +9,7 @@ dynamic = ["version"]
 dependencies = [
     "pydantic>=2.10",
     "pyyaml>=6.0",
+    "tomli-w>=1.0",
 ]
 
 [project.scripts]
@@ -75,7 +76,8 @@ exclude = ["tests/fixtures/"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "-q"
+addopts = "-q -m 'not tools'"
+markers = ["tools: runs the real tools; scripts/tools_image.sh test"]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]

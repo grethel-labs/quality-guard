@@ -7,6 +7,7 @@ Python 3.13 and [uv](https://docs.astral.sh/uv/).
 ```sh
 uv sync
 uv run ruff check --no-cache . && uv run ruff format --check . && uv run mypy && uv run pytest
+scripts/tools_image.sh build && scripts/tools_image.sh test    # needs Podman
 ```
 
 CI runs these, and CodeQL (`security-extended`) looks at Python and the workflows. All of

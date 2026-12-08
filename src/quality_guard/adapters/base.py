@@ -37,6 +37,7 @@ class Adapter(Protocol):
     timeout: float
 
     def version_argv(self) -> list[str]: ...
+    def version_from(self, output: str) -> str: ...
     def applies(self, unit: RunUnit) -> bool: ...
     def skip_reason(self, unit: RunUnit) -> str | None: ...
     def cwd(self, unit: RunUnit) -> Path: ...
@@ -60,6 +61,10 @@ class BaseAdapter:
 
     def version_argv(self) -> list[str]:
         return [self.name, "--version"]
+
+    def version_from(self, output: str) -> str:
+        """The version in what ``version_argv`` printed."""
+        return output.strip().split("\n", 1)[0][:100]
 
     def applies(self, unit: RunUnit) -> bool:
         section = unit.rules.get(self.section)

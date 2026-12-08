@@ -1,0 +1,58 @@
+"""Helpers that several adapters use: writing configurations and reading output."""
+
+from __future__ import annotations
+
+import json
+from collections.abc import Collection, Mapping
+from pathlib import Path
+from typing import Any
+
+import tomli_w
+import yaml
+
+from quality_guard.adapters.base import AdapterError, RunUnit
+from quality_guard.execute import ProcessResult
+
+
+def settings(unit: RunUnit, section: str) -> dict[str, Any]:
+    """The tool's part of the rules, without the switch that quality-guard reads itself."""
+    value = unit.rules.get(section) or {}
+    if not isinstance(value, Mapping):
+        raise AdapterError(f"rules: '{section}' has to be a map")
+    return {key: item for key, item in value.items() if key != "enabled"}
+
+
+def write_toml(unit: RunUnit, name: str, data: Mapping[str, Any]) -> Path:
+    path = unit.config_dir / name
+    path.write_text(tomli_w.dumps(dict(data)), encoding="utf-8")
+    return path
+
+
+def write_yaml(unit: RunUnit, name: str, data: Any) -> Path:
+    path = unit.config_dir / name
+    path.write_text(yaml.safe_dump(data, sort_keys=False), encoding="utf-8")
+    return path
+
+
+def write_json(unit: RunUnit, name: str, data: Any) -> Path:
+    path = unit.config_dir / name
+    path.write_text(json.dumps(data), encoding="utf-8")
+    return path
+
+
+def expect_exit(result: ProcessResult, ok: Collection[int]) -> None:
+    """Raise unless the exit code is one that means the tool did its work."""
+    if result.exit_code not in ok:
+        said = (result.stderr.strip() or result.stdout.strip()).split("\n")[:3]
+        raise AdapterError(f"exit {result.exit_code}: {' / '.join(said)[:500]}")
+
+
+def read_json(text: str) -> Any:
+    try:
+        return json.loads(text)
+    except ValueError as error:
+        raise AdapterError(f"unreadable output: {text.strip()[:200]!r}") from error
+
+
+def read_json_lines(text: str) -> list[Any]:
+    return [read_json(line) for line in text.splitlines() if line.strip()]

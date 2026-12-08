@@ -196,7 +196,7 @@ class _Run:
         if not units:
             return []
         version = await self._execute(adapter, adapter.version_argv(), root)
-        self.versions[adapter.name] = _first_line(version.stdout)
+        self.versions[adapter.name] = adapter.version_from(version.stdout)
         batches = await asyncio.gather(*(self._unit(adapter, unit) for unit in units))
         return [finding for batch in batches for finding in batch]
 

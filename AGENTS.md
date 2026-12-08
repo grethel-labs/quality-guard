@@ -8,6 +8,7 @@ the tools and reports findings. Read `README.md` and the design in
 
 ```sh
 uv run ruff check --no-cache . && uv run ruff format --check . && uv run mypy && uv run pytest
+scripts/tools_image.sh build && scripts/tools_image.sh test    # needs Podman
 ```
 
 ## Things that are easy to get wrong

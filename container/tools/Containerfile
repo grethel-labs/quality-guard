@@ -1,0 +1,35 @@
+# Every tool of tools.lock in one image. Build from the repository root:
+#   scripts/tools_image.sh build
+
+FROM docker.io/library/rust:1.99.1-slim-trixie@sha256:f6c4a35d21dbb3c89d7a8d056c193e94fc09037f2b58dd858b09c39a47dd02d7 AS rust
+RUN rustup component add clippy rustfmt
+
+FROM docker.io/library/node:24.22.2-trixie-slim@sha256:0820eaa85e07d0490446dd01d14707e17e6108a36988cf374899cd057eb3812d AS node
+WORKDIR /opt/tools/node
+COPY container/tools/node/package.json container/tools/node/package-lock.json ./
+RUN npm ci --no-audit --no-fund --ignore-scripts
+
+FROM docker.io/library/python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962 AS releases
+COPY scripts/install_releases.py tools.lock /build/
+RUN python -I /build/install_releases.py /build/tools.lock /opt/tools/bin
+
+FROM docker.io/library/python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends git clang-tidy clang-format gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=rust /usr/local/rustup /usr/local/rustup
+COPY --from=rust /usr/local/cargo /usr/local/cargo
+COPY --from=node /usr/local/bin/node /usr/local/bin/node
+COPY --from=node /opt/tools/node /opt/tools/node
+COPY --from=releases /opt/tools/bin /opt/tools/bin
+COPY container/tools/python/requirements.txt /tmp/requirements.txt
+RUN python -m venv /opt/tools/python \
+    && /opt/tools/python/bin/pip install --no-cache-dir --require-hashes --only-binary=:all: \
+        -r /tmp/requirements.txt \
+    && rm /tmp/requirements.txt
+ENV PATH=/opt/tools/bin:/opt/tools/python/bin:/opt/tools/node/node_modules/.bin:/usr/local/cargo/bin:$PATH \
+    RUSTUP_HOME=/usr/local/rustup \
+    CARGO_HOME=/usr/local/cargo \
+    LANG=C.UTF-8
+RUN useradd --uid 10001 --create-home guard
+USER guard
