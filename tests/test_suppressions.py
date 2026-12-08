@@ -79,3 +79,8 @@ def test_marker_of_another_language_does_not_count() -> None:
 def test_further_markers(language: str, line: str, tool: str) -> None:
     [finding] = find_suppressions("f", f"{line}\n", language, ())
     assert tool in finding.message
+
+
+def test_fallow_marker() -> None:
+    [finding] = find_suppressions("a.ts", "// fallow-ignore-next-line\n", "typescript", ())
+    assert "fallow" in finding.message

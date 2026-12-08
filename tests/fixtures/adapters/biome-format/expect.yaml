@@ -1,0 +1,4 @@
+findings:
+  - {rule: format, path: messy.ts, line: 0, fixable: true}
+absent:
+  - {path: ok.ts}

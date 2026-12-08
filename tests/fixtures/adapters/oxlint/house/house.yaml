@@ -1,0 +1,3 @@
+oxlint:
+  rules:
+    no-debugger: error

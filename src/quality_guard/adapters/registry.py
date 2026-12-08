@@ -7,14 +7,19 @@ from collections.abc import Mapping
 from quality_guard.adapters.actionlint import Actionlint
 from quality_guard.adapters.ast_grep import AstGrep
 from quality_guard.adapters.base import Adapter
+from quality_guard.adapters.biome import BiomeFormat
+from quality_guard.adapters.fallow import Fallow
 from quality_guard.adapters.hadolint import Hadolint
+from quality_guard.adapters.html_validate import HtmlValidate
 from quality_guard.adapters.jscpd import Jscpd
 from quality_guard.adapters.kingfisher import Kingfisher
+from quality_guard.adapters.oxlint import Oxlint
 from quality_guard.adapters.ruff import Ruff, RuffFormat
 from quality_guard.adapters.rumdl import Rumdl
 from quality_guard.adapters.shellcheck import Shellcheck
 from quality_guard.adapters.tach import Tach
 from quality_guard.adapters.taplo import Taplo, TaploFormat
+from quality_guard.adapters.tsc import Tsc
 from quality_guard.adapters.ty import Ty
 from quality_guard.adapters.typos import Typos
 from quality_guard.adapters.vulture import Vulture
@@ -39,6 +44,11 @@ ADAPTERS: tuple[Adapter, ...] = (
     Ty(),
     Tach(),
     Vulture(),
+    Oxlint(),
+    BiomeFormat(),
+    Fallow(),
+    Tsc(),
+    HtmlValidate(),
 )
 
 # A tool on trial, and the established tool it is compared with.

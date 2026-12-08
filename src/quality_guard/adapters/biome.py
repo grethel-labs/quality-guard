@@ -1,0 +1,49 @@
+"""Biome, used for formatting only: lint is oxlint's job."""
+
+from __future__ import annotations
+
+from quality_guard.adapters.base import BaseAdapter, RunUnit
+from quality_guard.adapters.common import expect_exit, read_json, settings, write_json
+from quality_guard.execute import ProcessResult
+from quality_guard.findings import Finding
+
+
+class BiomeFormat(BaseAdapter):
+    name = "biome-format"
+    languages = frozenset({"typescript", "javascript", "css", "json"})
+
+    def version_argv(self) -> list[str]:
+        return ["biome", "--version"]
+
+    def render(self, unit: RunUnit) -> None:
+        config = settings(unit, self.name)
+        config.pop("level", None)
+        write_json(unit, "biome.json", config)
+
+    def argv(self, unit: RunUnit) -> list[str]:
+        return [
+            "biome",
+            "format",
+            f"--config-path={unit.config_dir}",
+            "--vcs-enabled=false",
+            "--max-diagnostics=none",
+            "--reporter=json",
+            *self.file_arguments(unit),
+        ]
+
+    def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
+        expect_exit(result, (0, 1))
+        findings = []
+        for entry in read_json(result.stdout)["diagnostics"]:
+            location = entry.get("location") or {}
+            path = self.relative(location.get("path", ""), unit)
+            if not path:
+                continue
+            if entry.get("category") == "format":
+                findings.append(
+                    Finding(self.name, "format", path, 0, "not formatted", fixable=True)
+                )
+            elif entry.get("severity") == "error":
+                line = location.get("start", {}).get("line", 0)
+                findings.append(Finding(self.name, "syntax", path, line, entry["message"]))
+        return findings

@@ -1,0 +1,2 @@
+findings:
+  - {rule: fallow/unused-file, path: src/orphan.ts, line: 0}

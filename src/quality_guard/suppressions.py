@@ -25,6 +25,7 @@ _SCRIPT = (
     _marker("oxlint", r"(?:oxlint|eslint)-disable(?:-next-line|-line)?"),
     _marker("biome", r"biome-ignore"),
     _marker("biome-format", r"prettier-ignore"),
+    _marker("fallow", r"fallow-ignore"),
 )
 _ACTIONS = (
     _marker("yamllint", r"#\s*yamllint disable"),

@@ -1,0 +1,2 @@
+findings:
+  - {rule: TS7006, path: app.ts, line: 1}

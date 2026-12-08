@@ -1,0 +1,3 @@
+biome-format:
+  formatter:
+    indentStyle: space

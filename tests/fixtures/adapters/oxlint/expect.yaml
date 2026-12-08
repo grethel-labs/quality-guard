@@ -1,0 +1,2 @@
+findings:
+  - {rule: eslint/no-debugger, path: app.ts, line: 2}
