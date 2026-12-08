@@ -24,6 +24,7 @@ from quality_guard.adapters.shellcheck import Shellcheck
 from quality_guard.adapters.sqruff import Sqruff
 from quality_guard.adapters.tach import Tach
 from quality_guard.adapters.taplo import Taplo, TaploFormat
+from quality_guard.adapters.trial_tools import BiomeHtml, Djangofmt, Droast, Ryl, Shuck
 from quality_guard.adapters.tsc import Tsc
 from quality_guard.adapters.ty import Ty
 from quality_guard.adapters.typos import Typos
@@ -61,7 +62,18 @@ ADAPTERS: tuple[Adapter, ...] = (
     Djlint(),
     DjlintFormat(),
     Sqruff(),
+    Shuck(),
+    Droast(),
+    Ryl(),
+    BiomeHtml(),
+    Djangofmt(),
 )
 
 # A tool on trial, and the established tool it is compared with.
-TRIALS: Mapping[str, str] = {}
+TRIALS: Mapping[str, str] = {
+    "shuck": "shellcheck",
+    "droast": "hadolint",
+    "ryl": "yamllint",
+    "biome-html": "html-validate",
+    "djangofmt": "djlint-format",
+}

@@ -1,0 +1,2 @@
+findings:
+  - {rule: key-duplicates, path: bad.yaml, line: 2}
