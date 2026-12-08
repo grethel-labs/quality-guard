@@ -1,0 +1,29 @@
+"""The rules that hold for one kind of code in one language."""
+
+from __future__ import annotations
+
+from typing import Any
+
+from quality_guard.rules.house import ConfigError, HouseRules
+from quality_guard.rules.merge import RuleError, apply_override, merge
+from quality_guard.rules.repofile import REPO_FILE, RepoFile
+
+
+def effective_rules(
+    house: HouseRules, repo: RepoFile | None, kind: str, language: str
+) -> dict[str, Any]:
+    """Merge house, kind, language and the repository's overrides, in that order.
+
+    An override of a section these layers do not have belongs to another kind or
+    language and is left out here.
+    """
+    rules = merge(house.house, house.kinds.get(kind, {}))
+    rules = merge(rules, house.languages.get(language, {}))
+    for index, entry in enumerate(repo.override if repo else []):
+        if entry.path.split(".")[0] not in rules:
+            continue
+        try:
+            rules = apply_override(rules, entry.to_override())
+        except RuleError as error:
+            raise ConfigError(f"{REPO_FILE}: override[{index}]: {error}") from error
+    return rules

@@ -1,0 +1,5 @@
+ruff:
+  select: [E, F]
+  mccabe:
+    max-complexity: 10
+patterns: [patterns/python/no-bare-except.yml]
