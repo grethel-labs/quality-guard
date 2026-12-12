@@ -9,7 +9,6 @@ from quality_guard.platforms.base import (
     Credential,
     PlatformError,
     PlatformKind,
-    PrState,
     PullRequest,
     RepositoryInfo,
     StatusState,
@@ -71,7 +70,3 @@ class FakePlatforms:
     def __call__(self, kind: str, base_url: str, full_name: str, **options: Any) -> FakePlatform:
         self.built.append({"kind": kind, "base_url": base_url, "full_name": full_name, **options})
         return self.by_name.setdefault(full_name, FakePlatform(full_name))
-
-
-def pull(number: int, head: str, base_sha: str = "b" * 40, title: str = "feat: x") -> PullRequest:
-    return PullRequest(number, title, "u", "topic", "main", head, base_sha, PrState.OPEN)

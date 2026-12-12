@@ -100,6 +100,9 @@ _SET_RUN = {
     "summary": "UPDATE runs SET summary = ? WHERE id = ?",
     "error": "UPDATE runs SET error = ? WHERE id = ?",
     "conclusion": "UPDATE runs SET conclusion = ? WHERE id = ?",
+    "titles": "UPDATE runs SET titles = ? WHERE id = ?",
+    "pr": "UPDATE runs SET pr = ? WHERE id = ?",
+    "rules_sha": "UPDATE runs SET rules_sha = ? WHERE id = ?",
 }
 
 
@@ -495,6 +498,14 @@ class Store:
         ).fetchall()
         return [self._run(row) for row in rows]
 
+    def open_runs(self, repository_id: int) -> list[Run]:
+        rows = self._db.execute(
+            "SELECT * FROM runs WHERE repository_id = ? "
+            "AND state IN ('queued', 'waiting', 'running') ORDER BY id",
+            (repository_id,),
+        ).fetchall()
+        return [self._run(row) for row in rows]
+
     def runs_with_status_due(self) -> list[Run]:
         rows = self._db.execute("SELECT * FROM runs WHERE status_due = 1 ORDER BY id").fetchall()
         return [self._run(row) for row in rows]
@@ -506,14 +517,13 @@ class Store:
         sha: str,
         base: str,
         *,
-        titles: Sequence[str],
         rules_sha: str,
     ) -> Run | None:
         row = self._db.execute(
             "SELECT * FROM runs WHERE repository_id = ? AND mode = ? AND sha = ? AND base = ? "
-            "AND titles = ? AND rules_sha = ? AND state IN ('queued', 'waiting', 'running') "
+            "AND rules_sha = ? AND state IN ('queued', 'waiting', 'running') "
             "ORDER BY id DESC LIMIT 1",
-            (repository_id, mode, sha, base, json.dumps(list(titles)), rules_sha),
+            (repository_id, mode, sha, base, rules_sha),
         ).fetchone()
         return None if row is None else self._run(row)
 
@@ -537,6 +547,7 @@ class Store:
             raise ValueError(f"not a run field: {sorted(unknown)[0]}")
         for name, value in values.items():
             stored = int(value) if isinstance(value, bool) else value
+            stored = json.dumps(list(value)) if name == "titles" else stored
             self._db.execute(_SET_RUN[name], (stored, run_id))
 
     def finish(

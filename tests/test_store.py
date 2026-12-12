@@ -100,24 +100,14 @@ def test_only_the_newest_runs_are_kept_but_never_a_baseline_run(store: Store) ->
 def test_open_runs_are_found_by_what_they_check(store: Store) -> None:
     repo = repository(store)
     run = store.add_run(new_run(repo, titles=("feat: x",)))
-    found = store.find_open_run(
-        repo, "check", "a" * 40, "main", titles=("feat: x",), rules_sha="r" * 40
-    )
+    find = store.find_open_run
+    found = find(repo, "check", "a" * 40, "main", rules_sha="r" * 40)
     assert found is not None
     assert found.id == run.id
-    assert (
-        store.find_open_run(
-            repo, "check", "a" * 40, "main", titles=("feat: y",), rules_sha="r" * 40
-        )
-        is None
-    )
+    assert find(repo, "check", "a" * 40, "dev", rules_sha="r" * 40) is None
+    assert find(repo, "check", "a" * 40, "main", rules_sha="x" * 40) is None
     store.finish(run.id, RunState.DONE, "pass")
-    assert (
-        store.find_open_run(
-            repo, "check", "a" * 40, "main", titles=("feat: x",), rules_sha="r" * 40
-        )
-        is None
-    )
+    assert find(repo, "check", "a" * 40, "main", rules_sha="r" * 40) is None
 
 
 def test_a_silent_run_is_queued_again_and_fails_after_three_attempts(

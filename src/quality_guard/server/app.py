@@ -12,6 +12,7 @@ from quality_guard import __version__
 from quality_guard.clock import Clock, utc_now
 from quality_guard.platforms.factory import PlatformFactory, build_platform
 from quality_guard.server import admin_api
+from quality_guard.server.runs import Runs
 from quality_guard.server.state import open_controller
 
 MAX_BODY_BYTES = 8_000_000
@@ -40,6 +41,7 @@ def create_app(
         openapi_url="/api/openapi.json",
     )
     app.state.controller = controller
+    app.state.runs = Runs(controller)
 
     @app.middleware("http")
     async def guard(

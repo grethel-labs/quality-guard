@@ -15,6 +15,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from quality_guard.platforms.base import PlatformError, PlatformKind
 from quality_guard.secretbox import new_token, token_hash
 from quality_guard.server.auth import Admin, controller_of
+from quality_guard.server.runs import Runs
 from quality_guard.server.state import Controller, Rules
 from quality_guard.server.store import Repository
 
@@ -259,7 +260,8 @@ async def choose_rules(request: Request, body: RulesChoice) -> dict[str, Any]:
     finally:
         await platform.aclose()
     if controller.set_rules(Rules(connection_id, body.repository, body.ref, sha, clone_url)):
-        controller.queue_full_all()
+        runs: Runs = request.app.state.runs
+        await runs.queue_full_all()
     return _rules(controller)
 
 

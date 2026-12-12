@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import os
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
@@ -33,7 +33,6 @@ class Controller:
     platforms: PlatformFactory
     clock: Clock
     public_url: str
-    full_runs_queued: list[str] = field(default_factory=list)
 
     def close(self) -> None:
         self.store.close()
@@ -62,11 +61,6 @@ class Controller:
         before = self.rules()
         self.store.set_setting("rules", rules.__dict__)
         return before is None or before.sha != rules.sha
-
-    def queue_full_all(self) -> None:
-        """New rules: every watched branch needs a new baseline. Replaced by the run logic."""
-        for repository in self.store.repositories():
-            self.full_runs_queued += [f"{repository.full_name}@{b}" for b in repository.watched]
 
     def admin_hash(self) -> str:
         return str(self.store.setting("admin_token_hash", ""))

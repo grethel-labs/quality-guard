@@ -109,9 +109,13 @@ async def test_an_unknown_rules_ref_is_422_with_the_platforms_words(qg: Controll
 async def test_a_new_rules_commit_queues_full_runs_and_the_same_one_does_not(
     qg: Controller,
 ) -> None:
-    await qg.setup_repository()
-    queued = qg.app.state.controller.full_runs_queued
-    before = len(queued)
+    repository = await qg.setup_repository()
+    qg.platforms.by_name["acme/app"].refs["main"] = "m" * 40
+    store = qg.app.state.controller.store
+
+    def full_runs() -> list[str]:
+        return [r.rules_sha for r in store.runs(repository["id"]) if r.mode == "full"]
+
     rules = qg.platforms.by_name["acme/house-rules"]
     rules.refs["v1-again"] = "1" * 40
     rules.refs["v2"] = "2" * 40
@@ -122,7 +126,7 @@ async def test_a_new_rules_commit_queues_full_runs_and_the_same_one_does_not(
             headers=qg.auth(qg.admin),
         )
         assert answer.status_code == 200
-    assert len(queued) == before + 1
+    assert full_runs() == ["2" * 40]
     shown = (await qg.http.get("/api/v1/admin/rules", headers=qg.auth(qg.admin))).json()
     assert shown == {
         "connection": "forge",
