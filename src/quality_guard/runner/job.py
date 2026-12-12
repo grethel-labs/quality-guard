@@ -17,6 +17,7 @@ from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from quality_guard import __version__
 from quality_guard.adapters.base import Adapter
 from quality_guard.adapters.registry import ADAPTERS, TRIALS
 from quality_guard.cache import ResultCache
@@ -39,7 +40,7 @@ SandboxFactory = Callable[
 
 @dataclass(frozen=True)
 class ToolsConfig:
-    image: str
+    image: str | Path  # a path: a folder with the tools image's files (see Sandbox)
     limits: Limits
     cache: Path
     parallel: int = os.cpu_count() or 2
@@ -47,6 +48,14 @@ class ToolsConfig:
     adapters: Sequence[Adapter] = ADAPTERS
     # None: a Podman sandbox from ``image``; tests put a stand-in here.
     sandbox: SandboxFactory | None = field(default=None, compare=False)
+
+    @property
+    def salt(self) -> str:
+        """Names the tools: installed dependencies are not reused with other tools.
+        A root folder comes with this program's image, so the version names it."""
+        if isinstance(self.image, Path):
+            return f"{self.image}@{__version__}"
+        return self.image
 
     def open_sandbox(
         self, mounts: Sequence[Mount], env: Mapping[str, str], relay: Path | None = None
@@ -143,7 +152,7 @@ async def execute(order: Order, work: Path, log: LogSink, tools: ToolsConfig) ->
     gate = _gate(repository.tree, rules.tree)
     prepared = Prepared()
     if order.prepare:
-        steps = plan_steps(repository.tree, tracked, salt=tools.image)
+        steps = plan_steps(repository.tree, tracked, salt=tools.salt)
         if steps:
             log(f"installing dependencies for {len(steps)} lock files\n")
             deps = cache_folder(tools.cache / "deps", order)

@@ -1,6 +1,25 @@
 {
   "components": {
     "schemas": {
+      "Authority": {
+        "description": "The controller's own authority, for the runner beside it.",
+        "properties": {
+          "ca_pem": {
+            "title": "Ca Pem",
+            "type": "string"
+          },
+          "proof": {
+            "title": "Proof",
+            "type": "string"
+          }
+        },
+        "required": [
+          "ca_pem",
+          "proof"
+        ],
+        "title": "Authority",
+        "type": "object"
+      },
       "Completion": {
         "additionalProperties": false,
         "properties": {
@@ -1327,6 +1346,28 @@
         "summary": "Receive",
         "tags": [
           "webhooks"
+        ]
+      }
+    },
+    "/runner/v1/authority": {
+      "get": {
+        "description": "The authority and its proof; only on a controller started with ``--local-runner``\nand its own authority.",
+        "operationId": "authority_runner_v1_authority_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Authority"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Authority",
+        "tags": [
+          "runner"
         ]
       }
     },

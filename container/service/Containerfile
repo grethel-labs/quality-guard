@@ -1,0 +1,42 @@
+# The image of the controller and the runner, as OpsTend runs them (integration/opstend).
+# The runner starts its sandboxes with Podman from the tools image's files, which this
+# image carries as a folder: no image store, no copies, a read-only root for each scan.
+#   podman build --build-arg TOOLS_IMAGE=localhost/quality-guard-tools:dev \
+#       -f container/service/Containerfile -t quality-guard .
+ARG TOOLS_IMAGE=localhost/quality-guard-tools:dev
+
+FROM ${TOOLS_IMAGE} AS tools
+
+# The program and its locked dependencies, as wheels only.
+FROM ${TOOLS_IMAGE} AS build
+USER root
+COPY pyproject.toml uv.lock README.md LICENSE NOTICE /build/
+COPY src /build/src
+WORKDIR /build
+RUN uv build --wheel --out-dir /build/dist \
+    && uv export --frozen --no-dev --no-emit-project --format requirements-txt \
+        --output-file /build/dist/requirements.txt
+
+FROM quay.io/podman/stable:v5.8.9@sha256:f7a17ef911a2b9b866ada8a9426a07e29a6e4f8109ef8c0e0b7010c2541b4e49
+# The runner's own user owns the tools' folder: Podman makes the mount points of a scan
+# in it. Each sandbox mounts it read-only.
+COPY --from=tools --chown=1000:1000 / /opt/quality-guard/tools-root
+COPY --from=build /build/dist /tmp/dist
+RUN python3 -m venv /opt/quality-guard/venv \
+    && /opt/quality-guard/venv/bin/pip install --no-cache-dir --require-hashes \
+        --only-binary=:all: -r /tmp/dist/requirements.txt \
+    && /opt/quality-guard/venv/bin/pip install --no-cache-dir --no-deps /tmp/dist/*.whl \
+    && rm -rf /tmp/dist
+# No subordinate IDs: Podman maps the runner's user alone, which needs no privileges.
+# Its own configuration replaces that of the base image, which shares /proc and the
+# host's namespaces with the containers it starts.
+RUN : > /etc/subuid && : > /etc/subgid \
+    && rm -f /home/podman/.config/containers/containers.conf
+COPY container/service/containers.conf container/service/storage.conf /etc/quality-guard/
+ENV PATH=/opt/quality-guard/venv/bin:$PATH \
+    CONTAINERS_CONF=/etc/quality-guard/containers.conf \
+    CONTAINERS_STORAGE_CONF=/etc/quality-guard/storage.conf
+USER 1000
+WORKDIR /home/podman
+ENTRYPOINT ["quality-guard"]
+CMD ["--help"]

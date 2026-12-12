@@ -67,6 +67,29 @@ HELPER = (
 )
 
 
+# How OpsTend starts an application's containers (opstend: workloads/plan.py), and what
+# the adapter in integration/opstend adds for the runner.
+OPSTEND_FLOOR = (
+    "--cap-drop=ALL",
+    "--cap-add=CHOWN,SETUID,SETGID,FOWNER,DAC_OVERRIDE",
+    "--security-opt=no-new-privileges",
+    "--userns=auto",
+    "--pids-limit=1024",
+)
+SERVER_PORT = 8445
+SUBNET = "10.89.77"
+ADDRESSES = {"forgejo": f"{SUBNET}.10", "server": f"{SUBNET}.11", "runner": f"{SUBNET}.12"}
+HOSTS = [f"--add-host={name}:{address}" for name, address in ADDRESSES.items()]
+SERVER_COMMAND = [
+    *("server", "--data", "/data", "--name", "server"),
+    "--local-runner",
+]
+RUNNER_COMMAND = [
+    *("--ca-from-server", "--work", "/work", "--nested"),
+    *("--tools-rootfs", "/opt/quality-guard/tools-root"),
+]
+
+
 class Step:
     def __init__(self) -> None:
         self.failed = 0
@@ -94,18 +117,22 @@ def wait_for(what: str, probe: Callable[[], Any], seconds: float = 900) -> Any:
 
 
 class Forgejo:
-    def __init__(self, port: int, keep: bool) -> None:
-        self.url = f"http://127.0.0.1:{port}"
+    def __init__(self, port: int, keep: bool, network: str = "") -> None:
+        self.url = f"http://127.0.0.1:{port}"  # for this script
+        # For the controller and the runner: in containers they reach it by its name.
+        self.inner_url = "http://forgejo:3000" if network else self.url
         self.keep = keep
         run("podman", "rm", "--force", CONTAINER)
+        joined = [f"--network={network}:ip={ADDRESSES['forgejo']}", *HOSTS] if network else []
         run(
             "podman",
             "run",
             "--detach",
             f"--name={CONTAINER}",
+            *joined,
             f"--publish=127.0.0.1:{port}:3000",
             "--env=FORGEJO__security__INSTALL_LOCK=true",
-            f"--env=FORGEJO__server__ROOT_URL={self.url}/",
+            f"--env=FORGEJO__server__ROOT_URL={self.inner_url}/",
             "--env=FORGEJO__database__DB_TYPE=sqlite3",
             "--env=FORGEJO__webhook__ALLOWED_HOST_LIST=*",
             # The controller's certificate is made by the controller for this run.
@@ -262,6 +289,83 @@ class Controller:
                     process.wait()
 
 
+class ContainerController(Controller):
+    """The controller and the runner as containers of the service image, as in OpsTend."""
+
+    def __init__(self, work: Path, port: int, image: str, network: str) -> None:
+        self.work, self.image, self.network = work, image, network
+        self.public = f"https://server:{SERVER_PORT}"
+        self.local = f"https://127.0.0.1:{port}"
+        self.runner_token = secrets.token_hex(24)
+        for volume in ("data", "work"):
+            run("podman", "volume", "rm", "--force", f"qg-e2e-{volume}")
+        self._start(
+            "server",
+            [f"--publish=127.0.0.1:{port}:{SERVER_PORT}", "--read-only", "--tmpfs=/tmp"],
+            ["--volume=qg-e2e-data:/data:Z"],
+            [*SERVER_COMMAND, "--listen", f"0.0.0.0:{SERVER_PORT}"],
+        )
+        wait_for("the controller's authority", self._copied_authority, 60)
+        self.ca = work / "ca.pem"
+        wait_for("the controller", self._healthy, 60)
+        self.admin = run("podman", "exec", "qg-e2e-server", "cat", "/data/admin-token")
+        self.api = httpx.Client(
+            base_url=f"{self.local}/api/v1/admin/",
+            headers={"Authorization": f"Bearer {self.admin}"},
+            verify=str(self.ca),
+            timeout=60,
+        )
+
+    def _start(self, name: str, own: list[str], volumes: list[str], command: list[str]) -> None:
+        run("podman", "rm", "--force", f"qg-e2e-{name}")
+        env = [
+            f"--env=QUALITY_GUARD_PUBLIC_URL={self.public}",
+            f"--env=QUALITY_GUARD_RUNNER_TOKEN={self.runner_token}",
+        ]
+        run(
+            "podman",
+            "run",
+            "--detach",
+            f"--name=qg-e2e-{name}",
+            f"--network={self.network}:ip={ADDRESSES[name]}",
+            *HOSTS,
+            *OPSTEND_FLOOR,
+            *own,
+            *volumes,
+            *env,
+            self.image,
+            *command,
+        )
+
+    def _copied_authority(self) -> bool:
+        done = subprocess.run(
+            ["podman", "exec", "qg-e2e-server", "cat", "/data/tls/ca.pem"],
+            capture_output=True,
+            check=False,
+        )
+        if done.returncode == 0 and done.stdout:
+            (self.work / "ca.pem").write_bytes(done.stdout)
+            return True
+        return False
+
+    def start_runner(self, work: Path, *extra: str) -> None:
+        self._start(
+            "runner",
+            ["--security-opt=unmask=/proc/*", "--memory=4g", "--cpus=4"],
+            ["--volume=qg-e2e-work:/work:Z"],
+            ["runner", "--server", self.public, *RUNNER_COMMAND],
+        )
+
+    def close(self) -> None:
+        self.api.close()
+        for name in ("runner", "server"):
+            logs = subprocess.run(
+                ["podman", "logs", f"qg-e2e-{name}"], capture_output=True, text=True, check=False
+            )
+            (self.work / f"{name}.log").write_text(logs.stdout + logs.stderr)
+            run("podman", "rm", "--force", "--time=10", f"qg-e2e-{name}")
+
+
 def push_files(forgejo: Forgejo, folder: Path, files: dict[str, str], message: str) -> str:
     for name, text in files.items():
         (folder / name).parent.mkdir(parents=True, exist_ok=True)
@@ -304,6 +408,9 @@ def main() -> int:
     parser.add_argument(
         "--work", help="an empty folder for logs and caches (default: a new temporary one)"
     )
+    parser.add_argument(
+        "--image", help="run the controller and the runner as containers of this service image"
+    )
     parser.add_argument("--forgejo-port", type=int, default=13000)
     parser.add_argument("--controller-port", type=int, default=18443)
     options = parser.parse_args()
@@ -315,8 +422,19 @@ def main() -> int:
     if any(work.iterdir()):
         raise SystemExit(f"{work} is not empty")
     log.info("logs in %s", work)
-    forgejo = Forgejo(options.forgejo_port, options.keep)
-    controller = Controller(work, options.controller_port)
+    network = ""
+    if options.image:
+        network = "qg-e2e"
+        run("podman", "network", "rm", "--force", network)
+        # Without DNS: rootless Podman needs a systemd user session for it. Names come
+        # from fixed addresses instead.
+        run("podman", "network", "create", "--disable-dns", f"--subnet={SUBNET}.0/24", network)
+    forgejo = Forgejo(options.forgejo_port, options.keep, network)
+    controller = (
+        ContainerController(work, options.controller_port, options.image, network)
+        if options.image
+        else Controller(work, options.controller_port)
+    )
     step = Step()
     try:
         cycle(forgejo, controller, work, step, options.no_cgroups)
@@ -325,6 +443,8 @@ def main() -> int:
     finally:
         controller.close()
         forgejo.close()
+        if network and not options.keep:
+            run("podman", "network", "rm", "--force", network)
     log.info("every step passed" if not step.failed else f"{step.failed} steps failed")
     return 1 if step.failed else 0
 
@@ -335,7 +455,12 @@ def cycle(
     controller.call(
         "POST",
         "connections",
-        {"name": "forge", "kind": "forgejo", "base_url": forgejo.url, "token": forgejo.token},
+        {
+            "name": "forge",
+            "kind": "forgejo",
+            "base_url": forgejo.inner_url,
+            "token": forgejo.token,
+        },
     )
     forgejo.call("POST", "user/repos", {"name": "house-rules", "default_branch": "main"})
     rules = work / "house-rules"

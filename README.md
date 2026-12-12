@@ -93,6 +93,12 @@ Read these numbers with care:
 - Tools on trial (`shuck`, `droast`, `ryl`, Biome for HTML, `djangofmt`) are compared
   with the established tool and never fail a scan.
 
+## OpsTend
+
+[`integration/opstend/adapter.yaml`](integration/opstend/adapter.yaml) installs the
+controller and one runner as an application of [OpsTend](https://github.com/grethel-labs/opstend),
+from the signed image of a release.
+
 ## More
 
 Running the controller and runners: [docs/operations.md](docs/operations.md); the API:
