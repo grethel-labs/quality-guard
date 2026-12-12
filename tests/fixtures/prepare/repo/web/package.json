@@ -1,0 +1,7 @@
+{
+  "name": "web",
+  "private": true,
+  "dependencies": {
+    "tiny-invariant": "1.3.3"
+  }
+}

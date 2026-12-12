@@ -91,6 +91,13 @@ url = "https://github.com/rhysd/actionlint/releases/download/v1.7.12/actionlint_
 sha256 = "8aca8db96f1b94770f1b0d72b6dddcb1ebb8123cb3712530b08cc387b349a3d8"
 member = "actionlint"
 
+[tools.uv]
+version = "0.13.10"
+source = "release"
+url = "https://github.com/astral-sh/uv/releases/download/0.13.10/uv-x86_64-unknown-linux-gnu.tar.gz"
+sha256 = "bf65ac1a0af10f92c522d91ac096c7c0a39657647b155577e7836c2cbbb4526c"
+member = "uv-x86_64-unknown-linux-gnu/uv"
+
 [tools.droast]
 version = "1.7.0"
 source = "release"

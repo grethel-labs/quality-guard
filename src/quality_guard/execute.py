@@ -29,7 +29,7 @@ class Executor(Protocol):
     async def run(self, argv: Sequence[str], cwd: Path, timeout: float) -> ProcessResult: ...
 
 
-class _Capture:
+class Capture:
     def __init__(self, limit: int) -> None:
         self.limit = limit
         self.data = bytearray()
@@ -48,11 +48,12 @@ class _Capture:
 class LocalExecutor:
     """Runs tools as local processes, without a shell. No isolation."""
 
-    def __init__(self, max_output: int = MAX_OUTPUT) -> None:
+    def __init__(self, max_output: int = MAX_OUTPUT, passed_on: Sequence[str] = _PASSED_ON) -> None:
         self.max_output = max_output
+        self.passed_on = tuple(passed_on)
 
     async def run(self, argv: Sequence[str], cwd: Path, timeout: float) -> ProcessResult:
-        environment = {name: os.environ[name] for name in _PASSED_ON if name in os.environ}
+        environment = {name: os.environ[name] for name in self.passed_on if name in os.environ}
         try:
             process = await asyncio.create_subprocess_exec(
                 *argv,
@@ -67,7 +68,7 @@ class LocalExecutor:
             return ProcessResult(127, "", f"{argv[0]}: {error.strerror}")
         assert process.stdout is not None
         assert process.stderr is not None
-        out, err = _Capture(self.max_output), _Capture(self.max_output)
+        out, err = Capture(self.max_output), Capture(self.max_output)
         timed_out = False
         try:
             async with asyncio.timeout(timeout):

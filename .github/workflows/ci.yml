@@ -44,3 +44,21 @@ jobs:
           persist-credentials: false
       - run: CONTAINER_ENGINE=docker scripts/tools_image.sh build
       - run: CONTAINER_ENGINE=docker scripts/tools_image.sh test
+
+  sandbox:
+    name: runner sandbox with Podman
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - run: podman version
+      - run: scripts/tools_image.sh build
+      - run: uv sync --locked
+      # Tests marked network reach the package registries; they run by hand.
+      - run: uv run pytest -m "podman and not network" -o addopts=""

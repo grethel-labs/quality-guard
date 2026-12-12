@@ -8,7 +8,8 @@ import json
 import os
 import tempfile
 import time
-from collections.abc import Collection, Mapping, Sequence
+from collections.abc import Callable, Collection, Mapping, Sequence
+from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field, replace
 from enum import StrEnum
 from pathlib import Path
@@ -18,12 +19,14 @@ from quality_guard import __version__
 from quality_guard.adapters.base import Adapter, AdapterError, RunUnit
 from quality_guard.adapters.registry import ADAPTERS, TRIALS
 from quality_guard.cache import ResultCache, cache_key
+from quality_guard.commits import check_titles
 from quality_guard.detect import (
     PartFiles,
     assign_parts,
     language_of,
     part_languages,
     read_head,
+    sort_files,
     split_files,
 )
 from quality_guard.execute import Executor, ProcessResult
@@ -31,10 +34,18 @@ from quality_guard.findings import Finding, with_fingerprints
 from quality_guard.layout import check_layout
 from quality_guard.rules.effective import effective_rules
 from quality_guard.rules.house import HouseRules
-from quality_guard.rules.repofile import Exclusion, OverrideEntry, RepoFile, load_repo_file
+from quality_guard.rules.repofile import (
+    REPO_FILE,
+    Exclusion,
+    OverrideEntry,
+    RepoFile,
+    load_repo_file,
+)
 from quality_guard.suppressions import find_suppressions
 
 BATCH = 500
+
+Isolated = Callable[[], AbstractAsyncContextManager[Executor]]
 
 
 class Mode(StrEnum):
@@ -154,17 +165,29 @@ class _Run:
         executor: Executor,
         cache: ResultCache | None,
         parallel: int,
+        *,
+        scratch: Path | None = None,
+        isolated: Isolated | None = None,
     ) -> None:
         self.repository = repository
         self.executor = executor
+        self.scratch = scratch
+        self.isolated = isolated
         self.cache = cache
         self.slots = asyncio.Semaphore(max(1, parallel))
         self.versions: dict[str, str] = {}
         self.notes: list[str] = []
 
-    async def _execute(self, adapter: Adapter, argv: Sequence[str], cwd: Path) -> ProcessResult:
+    def _folder(self, kind: int = 0) -> tempfile.TemporaryDirectory[str]:
+        """A new folder for configuration (``kind`` 0) or output (1), below scratch."""
+        parent = None if self.scratch is None else scratch_folders(self.scratch)[kind]
+        return tempfile.TemporaryDirectory(prefix="quality-guard-", dir=parent)
+
+    async def _execute(
+        self, adapter: Adapter, argv: Sequence[str], cwd: Path, executor: Executor
+    ) -> ProcessResult:
         async with self.slots:
-            result = await self.executor.run(argv, cwd, adapter.timeout)
+            result = await executor.run(argv, cwd, adapter.timeout)
         if result.timed_out:
             raise AdapterError("timed out")
         if result.exit_code is None or result.exit_code < 0:
@@ -207,13 +230,22 @@ class _Run:
         if not units:
             return blocked
         # Outside the checkout: a version probe must not read files of the repository.
-        with tempfile.TemporaryDirectory(prefix="quality-guard-") as folder:
-            version = await self._execute(adapter, adapter.version_argv(), Path(folder))
+        with self._folder() as folder:
+            version = await self._execute(
+                adapter, adapter.version_argv(), Path(folder), self.executor
+            )
         self.versions[adapter.name] = adapter.version_from(version.stdout)
-        batches = await asyncio.gather(*(self._unit(adapter, unit) for unit in units))
+        batches = await asyncio.gather(*(self._isolated_unit(adapter, unit) for unit in units))
         return blocked + [finding for batch in batches for finding in batch]
 
-    async def _unit(self, adapter: Adapter, unit: _Unit) -> list[Finding]:
+    async def _isolated_unit(self, adapter: Adapter, unit: _Unit) -> list[Finding]:
+        """A tool that runs repository code gets a new sandbox for every unit."""
+        if not (adapter.runs_code and self.isolated):
+            return await self._unit(adapter, unit, self.executor)
+        async with self.isolated() as executor:
+            return await self._unit(adapter, unit, executor)
+
+    async def _unit(self, adapter: Adapter, unit: _Unit, executor: Executor) -> list[Finding]:
         found: list[Finding] = []
         keys: dict[str, str] = {}
         files = unit.files
@@ -232,7 +264,7 @@ class _Run:
         size = BATCH if adapter.scope == "files" else max(1, len(files))
         batches = [files[start : start + size] for start in range(0, len(files), size)]
         results = await asyncio.gather(
-            *(self._batch(adapter, replace(unit, files=batch)) for batch in batches)
+            *(self._batch(adapter, replace(unit, files=batch), executor) for batch in batches)
         )
         for batch, findings in zip(batches, results, strict=True):
             found += findings
@@ -242,8 +274,8 @@ class _Run:
                     self.cache.put(keys[name], [f for f in findings if f.path == name])
         return found
 
-    async def _batch(self, adapter: Adapter, unit: _Unit) -> list[Finding]:
-        with tempfile.TemporaryDirectory(prefix="quality-guard-") as folder:
+    async def _batch(self, adapter: Adapter, unit: _Unit, executor: Executor) -> list[Finding]:
+        with self._folder() as folder, self._folder(1) as output:
             run = RunUnit(
                 self.repository.root,
                 unit.part_path,
@@ -251,9 +283,10 @@ class _Run:
                 unit.rules,
                 Path(folder),
                 self.repository.house.root,
+                Path(output),
             )
             adapter.render(run)
-            result = await self._execute(adapter, adapter.argv(run), adapter.cwd(run))
+            result = await self._execute(adapter, adapter.argv(run), adapter.cwd(run), executor)
             return _with_level(adapter.parse(result, run), unit.rules.get(adapter.name))
 
     def _key(self, adapter: Adapter, unit: _Unit, name: str) -> str:
@@ -313,10 +346,15 @@ def _shown(name: str) -> str:
     return name.encode("utf-8", "surrogateescape").decode("utf-8", "backslashreplace")
 
 
-def _load(checkout: Path, house: HouseRules, changed: Collection[str] | None) -> _Repository:
+def _load(
+    checkout: Path,
+    house: HouseRules,
+    changed: Collection[str] | None,
+    tracked: Sequence[str] | None = None,
+) -> _Repository:
     root = checkout.resolve()
     repo = load_repo_file(root, house)
-    listing = split_files(root)
+    listing = split_files(root) if tracked is None else sort_files(root, tracked)
 
     def kept(names: Collection[str]) -> list[str]:
         return [n for n in names if not (repo and repo.excludes(n))]
@@ -370,9 +408,33 @@ def _suppressions(repository: _Repository) -> list[Finding]:
     return findings
 
 
-def _layout(repository: _Repository) -> list[Finding]:
+def _root_rules(repository: _Repository) -> dict[str, Any]:
     kind = next((p.part.kind for p in repository.parts if p.part.path == ""), "")
-    return check_layout([_shown(n) for n in repository.tracked], repository.rules(kind))
+    return repository.rules(kind)
+
+
+def _layout(repository: _Repository) -> list[Finding]:
+    return check_layout([_shown(n) for n in repository.tracked], _root_rules(repository))
+
+
+def _override_changed(repository: _Repository) -> list[Finding]:
+    """A change of the rules is worth a look, even when it has a reason."""
+    if repository.changed is None or REPO_FILE not in repository.changed:
+        return []
+    message = "this change sets its own rules; a person should look at the reasons"
+    return [Finding("house", "house/override-changed", REPO_FILE, 0, message, "warning")]
+
+
+def scratch_folders(scratch: Path) -> tuple[Path, Path]:
+    """The folders below ``scratch`` for rendered configuration and for tool output.
+
+    A sandbox mounts the first read-only and the second writable, so a tool can write
+    its report but not change the configuration of another tool.
+    """
+    config, output = scratch / "config", scratch / "output"
+    for folder in (scratch, config, output):
+        folder.mkdir(mode=0o700, exist_ok=True)
+    return config, output
 
 
 async def scan(
@@ -386,20 +448,34 @@ async def scan(
     adapters: Sequence[Adapter] = ADAPTERS,
     trials: Mapping[str, str] = TRIALS,
     parallel: int = os.cpu_count() or 2,
+    titles: Sequence[str] = (),
+    tracked: Sequence[str] | None = None,
+    scratch: Path | None = None,
+    isolated: Isolated | None = None,
 ) -> ScanResult:
-    """Scan a checkout. In check mode only findings about ``changed`` files are returned."""
+    """Scan a checkout. In check mode only findings about ``changed`` files are returned.
+
+    ``tracked`` names the files when the checkout has no Git data. Temporary folders are
+    made below ``scratch``. Tools that run repository code get an executor of their own
+    from ``isolated``, one per unit, after every other tool has finished.
+    """
     if mode is Mode.CHECK and changed is None:
         raise ValueError("check mode needs the changed files")
     started = time.monotonic()
-    repository = _load(checkout, house, changed if mode is Mode.CHECK else None)
+    repository = _load(checkout, house, changed if mode is Mode.CHECK else None, tracked)
     if cache:
         repository.house_hash = _tree_hash(house.root)
-    run = _Run(repository, executor, cache, parallel)
-    outcomes = await asyncio.gather(
-        *(run.tool(adapter) for adapter in adapters), return_exceptions=True
-    )
+    run = _Run(repository, executor, cache, parallel, scratch=scratch, isolated=isolated)
+    late = [a for a in adapters if a.runs_code and isolated]
+    first = [a for a in adapters if not (a.runs_code and isolated)]
+    done: dict[int, list[Finding] | BaseException] = {}
+    for group in (first, late):
+        results = await asyncio.gather(*(run.tool(a) for a in group), return_exceptions=True)
+        done |= {id(a): r for a, r in zip(group, results, strict=True)}
+    outcomes = [done[id(adapter)] for adapter in adapters]
 
     findings = _unreadable(repository) + _suppressions(repository) + _layout(repository)
+    findings += _override_changed(repository) + check_titles(titles, _root_rules(repository))
     trial_findings: list[Finding] = []
     problems: list[str] = []
     for adapter, outcome in zip(adapters, outcomes, strict=True):

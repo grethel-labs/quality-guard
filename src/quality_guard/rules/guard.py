@@ -44,7 +44,13 @@ _GUARDED: Mapping[str, Mapping[str, Callable[[object], bool]]] = {
 }
 
 # The settings quality-guard reads from the "house" section.
-_HOUSE = ("gate", "suppressions", "suppressions.allow")
+_HOUSE = (
+    "gate",
+    "suppressions",
+    "suppressions.allow",
+    "commit-titles",
+    "commit-titles.types",
+)
 
 
 def _find(value: object, key: str) -> Iterator[Any]:

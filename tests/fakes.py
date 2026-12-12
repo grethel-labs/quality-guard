@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Sequence
 from dataclasses import dataclass, field
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit, Scope
@@ -68,3 +69,14 @@ class FakeExecutor:
         if argv[0] in self.outputs:
             return self.outputs[argv[0]]
         return ProcessResult(1, "".join(f"{name}:1:R\n" for name in argv[1:]), "")
+
+
+class FakeClock:
+    def __init__(self) -> None:
+        self.now = datetime(2026, 12, 8, 12, 0, tzinfo=UTC)
+
+    def __call__(self) -> datetime:
+        return self.now
+
+    def advance(self, **delta: float) -> None:
+        self.now += timedelta(**delta)

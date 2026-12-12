@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,8 @@ class RunUnit:
     rules: Mapping[str, Any]
     config_dir: Path  # outside the checkout; the adapter renders into it
     house_root: Path
+    # outside the checkout; the only folder a tool may write (reports, build output)
+    output_dir: Path = Path(os.devnull)
 
 
 class Adapter(Protocol):
@@ -38,6 +41,7 @@ class Adapter(Protocol):
     cacheable: bool  # a file's findings depend on that file and the rules only
     required: bool  # not being able to run is a finding, not just a note
     keys: frozenset[str] | None  # the settings the adapter passes on; None: all of them
+    runs_code: bool  # builds or imports repository code: it gets a sandbox of its own
 
     def version_argv(self) -> list[str]: ...
     def version_from(self, output: str) -> str: ...
@@ -59,6 +63,7 @@ class BaseAdapter:
     cacheable: bool = False
     required: bool = False
     keys: frozenset[str] | None = None
+    runs_code: bool = False
 
     @property
     def section(self) -> str:
