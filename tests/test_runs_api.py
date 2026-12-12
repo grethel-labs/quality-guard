@@ -104,6 +104,20 @@ async def test_a_full_run_names_its_branch(qg: Controller) -> None:
     assert (made["mode"], made["branch"], made["base"]) == ("full", "main", "")
 
 
+async def test_a_full_run_of_a_ref_that_is_not_the_default_branch_needs_its_branch(
+    qg: Controller,
+) -> None:
+    secret = await token(qg, "full")
+    qg.platforms("forgejo", "", "acme/app").refs["v1.2.0"] = "9" * 40
+    refused = await start(qg, secret, mode="full", ref="v1.2.0")
+    assert refused.status_code == 422
+    assert "branch" in refused.json()["detail"]
+    made = (await start(qg, secret, mode="full", ref="v1.2.0", branch="release")).json()
+    assert (made["sha"], made["branch"]) == ("9" * 40, "release")
+    by_sha = (await start(qg, secret, mode="full", sha="8" * 40)).json()
+    assert by_sha["branch"] == "main"
+
+
 async def test_sarif_is_there_once_the_run_is_done_and_it_validates(qg: Controller) -> None:
     secret = await token(qg, "check")
     made = (await start(qg, secret, sha=HEAD)).json()

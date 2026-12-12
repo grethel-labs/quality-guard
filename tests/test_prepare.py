@@ -71,13 +71,43 @@ def test_the_key_follows_lock_manifest_config_and_image(tmp_path: Path) -> None:
     assert {s.key for s in other_image}.isdisjoint(keys.values())
 
 
+@pytest.mark.parametrize(
+    ("name", "target"),
+    [("uv.lock", "/dev/zero"), ("web/package.json", "/etc/hostname"), ("web", "/etc")],
+)
+def test_lock_files_and_manifests_that_lead_out_of_the_checkout_are_refused(
+    tmp_path: Path, name: str, target: str
+) -> None:
+    tree = tmp_path / "tree"
+    files = {"pyproject.toml": "", "uv.lock": "", "web/package.json": "{}"}
+    tracked = write(tree, {**files, "web/package-lock.json": "{}"})
+    link = tree / name
+    if link.is_dir():
+        for child in link.iterdir():
+            child.unlink()
+        link.rmdir()
+    else:
+        link.unlink()
+    os.symlink(target, link)
+    with pytest.raises(PrepareError, match="not a file in the checkout"):
+        plan_steps(tree, tracked, salt="i")
+
+
+def test_a_link_to_a_file_inside_the_checkout_is_followed(tmp_path: Path) -> None:
+    tree = tmp_path / "tree"
+    tracked = write(tree, {"pyproject.toml": "", "shared/uv.lock": "version = 1\n"})
+    os.symlink("shared/uv.lock", tree / "uv.lock")
+    assert managers(plan_steps(tree, [*tracked, "uv.lock"], salt="i")) == [("uv", "")]
+
+
 class Box(FakeExecutor):
     """Records commands; can fail one, and writes what the package manager would."""
 
-    def __init__(self, fail: str = "") -> None:
+    def __init__(self, fail: str = "", modules: bool = True) -> None:
         super().__init__()
         self.seen: list[tuple[list[str], Path, dict[str, str], list[Mount]]] = []
         self.fail = fail
+        self.modules = modules
         self.env: dict[str, str] = {}
         self.mounts: list[Mount] = []
 
@@ -85,7 +115,7 @@ class Box(FakeExecutor):
         self.seen.append((list(argv), cwd, dict(self.env), list(self.mounts)))
         if self.fail and self.fail in argv:
             return ProcessResult(1, "", "no such package\n")
-        if argv[:2] == ["npm", "ci"]:
+        if argv[:2] == ["npm", "ci"] and self.modules:
             (cwd / "node_modules").mkdir()
         return ProcessResult(0, "", "")
 
@@ -152,6 +182,18 @@ async def test_a_failed_step_is_an_error_and_is_not_kept(tmp_path: Path) -> None
     box = Box()
     await prepare(steps, tree, cache, opener(box))
     assert [c[0][:2] for c in box.seen] == [["npm", "ci"]]
+
+
+async def test_an_npm_project_without_dependencies_still_gets_a_folder_to_mount(
+    tmp_path: Path,
+) -> None:
+    tree, cache = tmp_path / "tree", tmp_path / "cache"
+    tracked = write(tree, {"package.json": "{}", "package-lock.json": "{}"})
+    prepared = await prepare(
+        plan_steps(tree, tracked, salt="i"), tree, cache, opener(Box(modules=False))
+    )
+    [modules] = prepared.mounts
+    assert modules.source.is_dir()
 
 
 async def test_a_linked_node_modules_in_the_repository_is_refused(tmp_path: Path) -> None:

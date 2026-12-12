@@ -14,6 +14,19 @@ class ServerError(Exception):
     """The controller could not be reached or refused the runner."""
 
 
+class RefusedError(ServerError):
+    """The controller answered, and did not take what the runner sent."""
+
+
+def error_detail(response: httpx.Response) -> str:
+    """The controller's reason, if it gave one, kept short."""
+    try:
+        detail = response.json().get("detail", "")
+    except (ValueError, AttributeError):
+        return ""
+    return detail[:200] if isinstance(detail, str) else ""
+
+
 class ServerClient:
     def __init__(
         self,
@@ -64,4 +77,8 @@ class ServerClient:
     async def complete(self, run_id: int, completion: Completion) -> None:
         response = await self._post(f"runs/{run_id}/complete", completion.model_dump(mode="json"))
         if response.status_code not in (httpx.codes.NO_CONTENT, httpx.codes.CONFLICT):
-            raise ServerError(f"the controller answered {response.status_code} to a result")
+            detail = error_detail(response)
+            raise RefusedError(
+                f"the controller refused the result: {response.status_code}"
+                + (f" {detail}" if detail else "")
+            )

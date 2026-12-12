@@ -328,8 +328,14 @@ class Runs:
         if setting is GateSetting.NEW_FINDINGS:
             found = self._baseline(repository, run)
             if found is None:
-                # The rules moved on while it ran: it runs again once there is a baseline.
-                await self._place(run, repository)
+                # The rules moved on while it ran: it runs again under the new rules,
+                # once there is a baseline made with them.
+                try:
+                    self.store.update_run(run.id, rules_sha=self._rules().sha)
+                except RunError as error:
+                    await self._fail(run, str(error))
+                    return
+                await self._place(self._fresh(run.id), repository)
                 await self._post(self._fresh(run.id))
                 return
             baseline = found.fingerprints

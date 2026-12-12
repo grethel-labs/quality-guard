@@ -30,7 +30,11 @@ class RunRequest(BaseModel):
     sha: str | None = Field(default=None, pattern=r"^[0-9a-f]{40}([0-9a-f]{24})?$")
     ref: str | None = Field(default=None, min_length=1, max_length=250)
     base: str = Field(default="", max_length=250, description="check: the branch to compare with")
-    branch: str = Field(default="", max_length=250, description="full: the branch it scans")
+    branch: str = Field(
+        default="",
+        max_length=250,
+        description="full: the branch whose baseline it makes; default: the default branch",
+    )
     ai: bool = True
 
     @model_validator(mode="after")
@@ -117,6 +121,16 @@ async def start_run(
         raise HTTPException(status.HTTP_403_FORBIDDEN, f"this token may not start {body.mode} runs")
     if not repository.enabled:
         raise HTTPException(status.HTTP_409_CONFLICT, "the repository is switched off")
+    if (
+        body.mode == "full"
+        and not body.branch
+        and body.ref not in (None, repository.default_branch)
+    ):
+        # A tag or a commit is no branch: its result would become a baseline under its name.
+        raise HTTPException(
+            status.HTTP_422_UNPROCESSABLE_CONTENT,
+            "a full run of a ref other than the default branch needs `branch`",
+        )
     controller = controller_of(request)
     runs: Runs = request.app.state.runs
     sha = body.sha
@@ -129,7 +143,7 @@ async def start_run(
             raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(error)) from error
         finally:
             await platform.aclose()
-    branch = body.branch or (body.ref or repository.default_branch if body.mode == "full" else "")
+    branch = body.branch or (repository.default_branch if body.mode == "full" else "")
     before = {r.id for r in controller.store.open_runs(repository.id)}
     try:
         run = await runs.request(

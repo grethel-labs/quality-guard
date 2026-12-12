@@ -25,8 +25,8 @@ POST /api/v1/runs
 
 - Name the commit by `sha` or by `ref` (a branch, a tag or a commit), not both.
 - `mode` is `check` (compare with `base`, default: the default branch) or `full`
-  (scan everything and keep the result as the baseline of `branch`; default: `ref`,
-  else the default branch).
+  (scan everything and keep the result as the baseline of `branch`; default: the
+  default branch). A full run of a `ref` other than the default branch names `branch`.
 - `ai` is stored with the run. Nothing uses it yet.
 
 The answer is `201` with the new run, or `200` with the open run that already checks
@@ -37,7 +37,7 @@ the same commit against the same branch with the same rules.
 | `403` | the token may not start runs of this mode |
 | `404` | no such repository, or not one of the token's |
 | `409` | the repository is switched off, or no house rules are chosen |
-| `422` | the request names no commit or two, or the platform does not know the ref |
+| `422` | the request names no commit or two, the platform does not know the ref, or a full run of another ref names no branch |
 
 ### Follow it
 

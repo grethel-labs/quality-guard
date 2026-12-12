@@ -34,9 +34,10 @@ def order() -> Order:
 
 
 class Server:
-    def __init__(self) -> None:
+    def __init__(self, refuse_results: int = 0) -> None:
         self.bodies: list[str] = []
         self.handed = False
+        self.refuse_results = refuse_results
 
     def handle(self, request: httpx.Request) -> httpx.Response:
         self.bodies.append(request.content.decode())
@@ -45,11 +46,14 @@ class Server:
                 return httpx.Response(204)
             self.handed = True
             return httpx.Response(200, json=order().model_dump(mode="json"))
+        if request.url.path.endswith("/complete") and self.refuse_results:
+            self.refuse_results -= 1
+            return httpx.Response(413, json={"detail": "the request is too large"})
         return httpx.Response(204)
 
 
-async def run_once(tmp_path: Path, execute: Execute) -> Server:
-    server = Server()
+async def run_once(tmp_path: Path, execute: Execute, server: Server | None = None) -> Server:
+    server = server or Server()
     client = ServerClient("https://qg", "qgr_x", transport=httpx.MockTransport(server.handle))
     runner = Runner(client, tmp_path / "work", execute)
     assert await runner.run_once()
@@ -90,3 +94,34 @@ async def test_a_result_is_handed_in_and_the_work_folder_removed(tmp_path: Path)
     assert '"ok":true' in server.bodies[-2]
     assert f'"sha":"{"a" * 40}"' in server.bodies[-2]
     assert not seen[0].exists()
+
+
+async def test_a_result_the_controller_refuses_is_handed_in_as_an_error(tmp_path: Path) -> None:
+    async def fine(order: Order, work: Path, log: LogSink) -> RunResult:
+        return RunResult(sha=order.sha)
+
+    server = await run_once(tmp_path, fine, Server(refuse_results=1))
+    results = [b for b in server.bodies if '"ok"' in b]
+    assert len(results) == 2
+    assert '"ok":false' in results[1]
+    assert "413" in results[1]
+
+
+async def test_a_leftover_work_folder_does_not_stop_the_runner(tmp_path: Path) -> None:
+    leftover = tmp_path / "work" / "run-4"
+    (leftover / "locked").mkdir(parents=True)
+    (leftover / "locked" / "file").write_text("x")
+    (leftover / "locked").chmod(0o500)
+    seen: list[Path] = []
+
+    async def fine(order: Order, work: Path, log: LogSink) -> RunResult:
+        seen.append(work)
+        assert not any(work.iterdir())
+        return RunResult(sha=order.sha)
+
+    try:
+        server = await run_once(tmp_path, fine)
+    finally:
+        (leftover / "locked").chmod(0o700)
+    assert '"ok":true' in server.bodies[-2]
+    assert seen[0] != leftover

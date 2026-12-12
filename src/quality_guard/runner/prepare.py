@@ -65,6 +65,15 @@ class Prepared:
     notes: tuple[str, ...] = ()
 
 
+def _inside(tree: Path, name: str) -> Path:
+    """The regular file ``name`` of the checkout. The runner reads and copies these files
+    outside the sandbox, so a link may only lead to another file of the checkout."""
+    path = (tree / name).resolve()
+    if not path.is_relative_to(tree.resolve()) or not path.is_file():
+        raise PrepareError(f"{name} is not a file in the checkout")
+    return path
+
+
 def plan_steps(tree: Path, tracked: Sequence[str], *, salt: str) -> list[Step]:
     """One step per lock file of the checkout, ordered by folder.
 
@@ -87,7 +96,7 @@ def plan_steps(tree: Path, tracked: Sequence[str], *, salt: str) -> list[Step]:
         inputs = tuple(f"{prefix}{n}" for n in _INPUTS[manager] if f"{prefix}{n}" in names)
         digest = hashlib.sha256(f"{salt}\0{manager}\0{folder}".encode())
         for item in inputs:
-            digest.update(b"\0" + item.encode() + b"\0" + (tree / item).read_bytes())
+            digest.update(b"\0" + item.encode() + b"\0" + _inside(tree, item).read_bytes())
         found[(folder, manager)] = Step(manager, folder, inputs, digest.hexdigest())
     return [found[k] for k in sorted(found)]
 
@@ -143,7 +152,7 @@ async def _install(step: Step, tree: Path, dest: Path, box: PrepareBox, socket: 
     if step.manager == "npm":
         cwd.mkdir()
         for name in step.inputs:
-            shutil.copyfile(tree / name, cwd / PurePosixPath(name).name)
+            shutil.copyfile(_inside(tree, name), cwd / PurePosixPath(name).name)
     mounts = [Mount(tree), Mount(dest, writable=True)]
     if step.manager == "cargo":
         _cargo_home(dest.parent).mkdir(mode=0o700, exist_ok=True)
@@ -195,6 +204,7 @@ async def prepare(steps: Sequence[Step], tree: Path, cache: Path, box: PrepareBo
             mounts.append(Mount(dest))
         elif step.manager == "npm":
             modules = dest / "project" / "node_modules"
+            modules.mkdir(exist_ok=True)  # npm makes none for a project without dependencies
             mounts.append(Mount(modules, target=_modules_target(tree, step)))
         elif "CARGO_HOME" not in env:
             env["CARGO_HOME"] = str(_cargo_home(cache))

@@ -430,7 +430,7 @@
           },
           "branch": {
             "default": "",
-            "description": "full: the branch it scans",
+            "description": "full: the branch whose baseline it makes; default: the default branch",
             "maxLength": 250,
             "title": "Branch",
             "type": "string"

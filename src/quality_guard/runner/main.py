@@ -9,10 +9,11 @@ import asyncio
 import contextlib
 import logging
 import shutil
+import tempfile
 from collections.abc import Awaitable, Callable, Sequence
 from pathlib import Path
 
-from quality_guard.runner.client import ServerClient, ServerError
+from quality_guard.runner.client import RefusedError, ServerClient, ServerError
 from quality_guard.wire import Completion, Order, RunResult
 
 log = logging.getLogger(__name__)
@@ -91,13 +92,20 @@ class Runner:
         log.info("run %s: %s of %s", order.run_id, order.mode, order.repository.full_name)
         completion = await self._carry_out(order)
         log.info("run %s: %s", order.run_id, "done" if completion.ok else completion.error)
-        await self._client.complete(order.run_id, completion)
+        try:
+            await self._client.complete(order.run_id, completion)
+        except RefusedError as error:
+            if not completion.ok:
+                raise
+            # Too large, say: the run ends now with the reason, not after three retries.
+            log.warning("run %s: %s", order.run_id, error)
+            await self._client.complete(order.run_id, Completion(ok=False, error=str(error)))
         return True
 
     async def _carry_out(self, order: Order) -> Completion:
-        work = self._work / f"run-{order.run_id}"
-        await asyncio.to_thread(_clean, work)
-        work.mkdir(parents=True, mode=0o700)
+        # A new folder each time: one an earlier attempt left behind may not go away.
+        self._work.mkdir(parents=True, exist_ok=True)
+        work = Path(tempfile.mkdtemp(prefix=f"run-{order.run_id}-", dir=self._work))
         sender = _LogSender(
             self._client, order.run_id, [order.credential.token, order.rules.credential.token]
         )

@@ -88,3 +88,21 @@ async def test_a_result_with_unknown_fields_is_refused(qg: Controller) -> None:
         f"/runner/v1/runs/{run.id}/complete", json=bad, headers=qg.auth(one)
     )
     assert answer.status_code == 422
+
+
+async def test_a_run_that_cannot_be_handed_out_ends_with_an_error_at_once(
+    qg: Controller, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = await runner(qg, "one")
+    runs = qg.app.state.runs
+    repository = qg.app.state.controller.store.repositories("acme/app")[0]
+    run = await runs.request(repository, "check", HEAD, branch="topic")
+
+    async def broken(_run: object) -> None:
+        raise LookupError("no connection 3")
+
+    monkeypatch.setattr(runs, "order", broken)
+    assert (await claim(qg, token)).status_code == 204
+    ended = qg.app.state.controller.store.run(run.id)
+    assert ended.state is RunState.ERROR
+    assert "LookupError" in ended.error

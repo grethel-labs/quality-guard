@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
+import re
 from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 
@@ -19,6 +20,9 @@ from quality_guard.server.runs import Runs
 from quality_guard.server.state import open_controller
 
 MAX_BODY_BYTES = 8_000_000
+# A runner's result: up to MAX_FINDINGS findings and as many trial findings.
+MAX_RESULT_BYTES = 48_000_000
+_RESULT = re.compile(r"/runner/v1/runs/\d+/complete")
 SWEEP_EVERY = 60.0  # seconds; requeues runs of silent runners, retries statuses
 log = logging.getLogger(__name__)
 _HEADERS = {
@@ -66,8 +70,12 @@ def create_app(
     async def guard(
         request: Request, call_next: Callable[[Request], Awaitable[Response]]
     ) -> Response:
+        if "transfer-encoding" in request.headers:
+            # Without a length the limit could only be checked after reading the body.
+            return JSONResponse({"detail": "the request needs a length"}, status_code=411)
         length = request.headers.get("content-length", "0")
-        if not length.isdigit() or int(length) > MAX_BODY_BYTES:
+        limit = MAX_RESULT_BYTES if _RESULT.fullmatch(request.url.path) else MAX_BODY_BYTES
+        if not length.isdigit() or int(length) > limit:
             return JSONResponse({"detail": "the request is too large"}, status_code=413)
         response = await call_next(request)
         for name, value in _HEADERS.items():

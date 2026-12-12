@@ -277,6 +277,26 @@ async def test_new_rules_queue_a_full_run_per_watched_branch_and_move_checks(
     assert check.state is RunState.WAITING
 
 
+async def test_a_check_running_while_the_rules_change_runs_again_under_the_new_rules(
+    world: World,
+) -> None:
+    await world.baseline()
+    check = await world.runs.request(world.repository(), "check", HEAD, branch="topic")
+    claimed = world.store.claim(world.runner)
+    assert claimed is not None
+    connection = world.store.connections()[0].id
+    world.controller.set_rules(Rules(connection, "acme/house-rules", "v2", "2" * 40, "u"))
+    await world.runs.queue_full_all()
+    [full] = [r for r in world.full_runs() if r.rules_sha == "2" * 40]
+    await world.finish(full, result(MAIN))
+    await world.runs.complete(check.id, Completion(ok=True, result=result(HEAD, "x")))
+    check = world.fresh(check)
+    assert (check.state, check.rules_sha) == (RunState.QUEUED, "2" * 40)
+    check = await world.finish(check, result(HEAD, "x"))
+    assert check.state is RunState.DONE
+    assert len(world.full_runs()) == 2
+
+
 def test_judge_the_first_full_run_passes_and_says_what_it_recorded() -> None:
     verdict = judge(result(MAIN, "a", "b"), "full", GateSetting.NEW_FINDINGS, None)
     assert verdict == ("pass", "first full scan: 2 findings recorded")

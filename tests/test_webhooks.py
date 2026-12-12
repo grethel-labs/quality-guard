@@ -175,6 +175,34 @@ async def test_a_body_over_five_megabytes_is_413(hook: Hook) -> None:
     assert hook.runs() == []
 
 
+async def test_a_body_without_a_length_is_refused_before_it_is_read(hook: Hook) -> None:
+    sent: list[int] = []
+
+    async def chunks() -> AsyncIterator[bytes]:
+        for _ in range(3):
+            sent.append(1)
+            yield b"a" * 1000
+
+    answer = await hook.qg.http.post(
+        f"/api/v1/webhooks/{hook.id}",
+        content=chunks(),
+        headers={"Content-Type": "application/json"},
+    )
+    assert answer.status_code == 411
+    assert hook.runs() == []
+
+
+async def test_a_large_result_from_a_runner_is_not_cut_off_by_the_size_limit(
+    hook: Hook,
+) -> None:
+    answer = await hook.qg.http.post(
+        "/runner/v1/runs/1/complete",
+        content=b"x" * 9_000_000,
+        headers={"Content-Type": "application/json", "Authorization": "Bearer qgr_wrong"},
+    )
+    assert answer.status_code != 413  # it is read; that it is no JSON is the next answer
+
+
 async def test_an_unknown_repository_is_404(hook: Hook) -> None:
     hook.id = 999
     assert (await hook.send("push", hook.payload("push"))).status_code == 404

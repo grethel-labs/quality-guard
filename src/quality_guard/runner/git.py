@@ -129,7 +129,7 @@ class Git:
     async def _text(self, *arguments: str) -> str:
         return (await self._run(*arguments))[1].decode("utf-8", "replace").strip()
 
-    async def _fetch(self, *refspecs: str) -> bool:
+    async def _fetch(self, *refspecs: str, check: bool = False) -> bool:
         code, _ = await self._run(
             "fetch",
             "--quiet",
@@ -138,9 +138,14 @@ class Git:
             self._url,
             *refspecs,
             remote=True,
-            check=False,
+            check=check,
         )
         return code == 0
+
+    async def _fetch_twice(self, *refspecs: str) -> None:
+        """Fetches; a second failure is an error that says why."""
+        if not await self._fetch(*refspecs):
+            await self._fetch(*refspecs, check=True)
 
     async def checkout(self, fetch_ref: str, sha: str) -> None:
         """Fetches the history of ``sha`` through ``fetch_ref`` and checks the commit out.
@@ -155,15 +160,13 @@ class Git:
             folder.mkdir(parents=True, exist_ok=True)
         await self._run("init", "--quiet", "--initial-branch", "work")
         if fetch_ref:
-            if not await self._fetch(f"+{fetch_ref}:{_HEAD}"):
-                await self._run("fetch", "--quiet", self._url, fetch_ref, remote=True)
+            await self._fetch_twice(f"+{fetch_ref}:{_HEAD}")
             code, _ = await self._run("merge-base", "--is-ancestor", sha, _HEAD, check=False)
             if code != 0:
                 raise GitError(f"the commit {sha[:12]} is not on {fetch_ref}")
         elif not await self._fetch(f"+{sha}:{_HEAD}"):
             everything = ("+refs/heads/*:refs/quality-guard/heads/*", "+refs/tags/*:refs/tags/*")
-            if not await self._fetch(*everything):
-                await self._run("fetch", "--quiet", self._url, *everything, remote=True)
+            await self._fetch_twice(*everything)
             code, _ = await self._run("cat-file", "-e", f"{sha}^{{commit}}", check=False)
             if code != 0:
                 raise GitError(f"the commit {sha[:12]} is on no branch and no tag")
@@ -176,8 +179,7 @@ class Git:
     async def changed(self, base: str) -> tuple[str, list[str]]:
         """Where HEAD parted from ``base``, and the files changed since, under every name."""
         _check_branch(base)
-        if not await self._fetch(f"+refs/heads/{base}:{_BASE}"):
-            await self._run("fetch", "--quiet", self._url, f"refs/heads/{base}", remote=True)
+        await self._fetch_twice(f"+refs/heads/{base}:{_BASE}")
         merge_base = await self._text("merge-base", "HEAD", _BASE)
         _, output = await self._run(
             "diff", "--name-only", "--no-renames", "-z", merge_base, "HEAD", "--"

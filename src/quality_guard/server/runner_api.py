@@ -43,6 +43,13 @@ async def claim(request: Request, hello: Hello, runner: CallingRunner) -> Order 
         log.warning("run %s could not be handed out: %s", run.id, error)
         await runs.complete(run.id, Completion(ok=False, error=f"not handed out: {error}"))
         return Response(status_code=status.HTTP_204_NO_CONTENT)
+    except Exception as error:
+        # The run is already this runner's: without an answer it would hang until the
+        # sweep. Details stay in the controller's log; they may name secrets.
+        log.exception("run %s could not be handed out", run.id)
+        why = f"not handed out: {type(error).__name__}; see the controller's log"
+        await runs.complete(run.id, Completion(ok=False, error=why))
+        return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("/runs/{run_id}/log", status_code=status.HTTP_204_NO_CONTENT)

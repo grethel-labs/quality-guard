@@ -96,6 +96,28 @@ async def test_changed_names_deleted_and_both_names_of_a_rename(
     assert await repository.file(sha, "old.py") is None
 
 
+async def test_a_fetch_that_fails_once_is_retried_with_the_same_refspec(
+    server: GitServer, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    sha = fork_pull_request(server)
+    repository = make_git(server, tmp_path / "work")
+
+    real = repository._fetch
+    tried: set[tuple[str, ...]] = set()
+
+    async def blip(*refspecs: str, check: bool = False) -> bool:
+        if refspecs not in tried:
+            tried.add(refspecs)
+            return False  # as if the network dropped the first attempt
+        return await real(*refspecs, check=check)
+
+    monkeypatch.setattr(repository, "_fetch", blip)
+    await repository.checkout("refs/pull/7/head", sha)
+    merge_base, names = await repository.changed("main")
+    assert merge_base == server.head("demo", "main")
+    assert names == ["b.py"]
+
+
 async def test_a_wrong_token_fails_without_showing_it(server: GitServer, tmp_path: Path) -> None:
     repository = make_git(server, tmp_path / "work", token="wrong-token-123")
     with pytest.raises(GitError) as raised:
