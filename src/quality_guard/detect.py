@@ -96,23 +96,29 @@ def list_files(checkout: Path) -> list[str]:
 
 
 def split_files(checkout: Path) -> Listing:
-    """Sort the tracked files of a checkout. Links are never followed."""
+    """Sort the tracked files of a Git checkout. Links are never followed."""
     output = subprocess.run(
         [git_command(), "-c", "core.fsmonitor=false", "ls-files", "-z"],
         cwd=checkout,
         check=True,
         capture_output=True,
     ).stdout
+    names = [raw.decode("utf-8", "surrogateescape") for raw in output.split(b"\0") if raw]
+    return sort_files(checkout, names)
+
+
+def sort_files(checkout: Path, tracked: Sequence[str]) -> Listing:
+    """Sort names given by a caller. Nothing outside the checkout is read; links are skipped."""
     root = checkout.resolve()
     files: list[str] = []
     unreadable: list[str] = []
-    tracked: list[str] = []
-    for raw in output.split(b"\0"):
-        if not raw:
+    kept: list[str] = []
+    for name in tracked:
+        pure = PurePosixPath(name)
+        if not name or pure.is_absolute() or ".." in pure.parts or str(pure) != name:
             continue
-        name = raw.decode("utf-8", "surrogateescape")
         path = root / name
-        tracked.append(name)
+        kept.append(name)
         # resolve() differs when the file or one of its folders is a link.
         if path.resolve() != path or not path.is_file():
             continue
@@ -120,7 +126,7 @@ def split_files(checkout: Path) -> Listing:
             unreadable.append(name)
         elif b"\0" not in read_head(path):
             files.append(name)
-    return Listing(sorted(files), sorted(unreadable), sorted(tracked))
+    return Listing(sorted(files), sorted(unreadable), sorted(kept))
 
 
 def read_head(path: Path) -> bytes:

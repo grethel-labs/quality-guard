@@ -38,6 +38,7 @@ class Adapter(Protocol):
     cacheable: bool  # a file's findings depend on that file and the rules only
     required: bool  # not being able to run is a finding, not just a note
     keys: frozenset[str] | None  # the settings the adapter passes on; None: all of them
+    runs_code: bool  # builds or imports repository code: it gets a sandbox of its own
 
     def version_argv(self) -> list[str]: ...
     def version_from(self, output: str) -> str: ...
@@ -59,6 +60,7 @@ class BaseAdapter:
     cacheable: bool = False
     required: bool = False
     keys: frozenset[str] | None = None
+    runs_code: bool = False
 
     @property
     def section(self) -> str:

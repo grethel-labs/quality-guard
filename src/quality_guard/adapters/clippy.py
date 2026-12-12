@@ -19,6 +19,7 @@ class Clippy(BaseAdapter):
     languages = frozenset({"rust"})
     scope: Scope = "part"
     required = True
+    runs_code = True  # build scripts and procedural macros are compiled and run
     timeout: float = 1800
 
     def cwd(self, unit: RunUnit) -> Path:
