@@ -1,0 +1,15 @@
+{
+  "object_kind": "merge_request",
+  "event_type": "merge_request",
+  "project": {"path_with_namespace": "acme/app"},
+  "object_attributes": {
+    "iid": 7,
+    "title": "feat: add x",
+    "action": "open",
+    "state": "opened",
+    "source_branch": "topic",
+    "target_branch": "main",
+    "last_commit": {"id": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"}
+  },
+  "changes": {}
+}

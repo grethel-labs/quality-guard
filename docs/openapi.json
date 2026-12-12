@@ -1059,6 +1059,46 @@
           "runs"
         ]
       }
+    },
+    "/api/v1/webhooks/{repository_id}": {
+      "post": {
+        "operationId": "receive_api_v1_webhooks__repository_id__post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "repository_id",
+            "required": true,
+            "schema": {
+              "title": "Repository Id",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Receive",
+        "tags": [
+          "webhooks"
+        ]
+      }
     }
   }
 }

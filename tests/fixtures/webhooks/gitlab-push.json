@@ -1,0 +1,9 @@
+{
+  "object_kind": "push",
+  "event_name": "push",
+  "ref": "refs/heads/main",
+  "before": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+  "after": "cccccccccccccccccccccccccccccccccccccccc",
+  "checkout_sha": "cccccccccccccccccccccccccccccccccccccccc",
+  "project": {"path_with_namespace": "acme/app"}
+}

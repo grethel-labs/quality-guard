@@ -76,3 +76,24 @@ SARIF 2.1.0 with every finding of the run; `409` until the run is `done`.
 
 Each has a `GET` that lists what exists, without secrets; runners and tokens can be
 deleted.
+
+## Webhooks
+
+Each repository has its own address, `POST /api/v1/webhooks/{id}`, and secret; both are
+in the answer that adds the repository. Set them up on the platform for push and pull
+request events, with content type JSON.
+
+| Platform | Signature |
+| --- | --- |
+| GitHub | `X-Hub-Signature-256` (HMAC-SHA256 of the body) |
+| Forgejo, Gitea | `X-Forgejo-Signature` or `X-Gitea-Signature` (HMAC-SHA256, hex) |
+| GitLab | `X-Gitlab-Token` (the secret itself) |
+
+| Event | Run |
+| --- | --- |
+| pull request opened, reopened, new commits, title or target branch changed | check of the head against the target branch, with the title |
+| push to a watched branch | full run of that branch |
+| push to another branch | check against the default branch |
+| anything else: tags, deleted branches, closed pull requests, other events | none (`204`) |
+
+A wrong or missing signature is `401`; a delivery over 5 MB is `413`.
