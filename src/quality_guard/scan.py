@@ -178,8 +178,10 @@ class _Run:
         self.versions: dict[str, str] = {}
         self.notes: list[str] = []
 
-    def _folder(self) -> tempfile.TemporaryDirectory[str]:
-        return tempfile.TemporaryDirectory(prefix="quality-guard-", dir=self.scratch)
+    def _folder(self, kind: int = 0) -> tempfile.TemporaryDirectory[str]:
+        """A new folder for configuration (``kind`` 0) or output (1), below scratch."""
+        parent = None if self.scratch is None else scratch_folders(self.scratch)[kind]
+        return tempfile.TemporaryDirectory(prefix="quality-guard-", dir=parent)
 
     async def _execute(
         self, adapter: Adapter, argv: Sequence[str], cwd: Path, executor: Executor
@@ -273,7 +275,7 @@ class _Run:
         return found
 
     async def _batch(self, adapter: Adapter, unit: _Unit, executor: Executor) -> list[Finding]:
-        with self._folder() as folder:
+        with self._folder() as folder, self._folder(1) as output:
             run = RunUnit(
                 self.repository.root,
                 unit.part_path,
@@ -281,6 +283,7 @@ class _Run:
                 unit.rules,
                 Path(folder),
                 self.repository.house.root,
+                Path(output),
             )
             adapter.render(run)
             result = await self._execute(adapter, adapter.argv(run), adapter.cwd(run), executor)
@@ -420,6 +423,18 @@ def _override_changed(repository: _Repository) -> list[Finding]:
         return []
     message = "this change sets its own rules; a person should look at the reasons"
     return [Finding("house", "house/override-changed", REPO_FILE, 0, message, "warning")]
+
+
+def scratch_folders(scratch: Path) -> tuple[Path, Path]:
+    """The folders below ``scratch`` for rendered configuration and for tool output.
+
+    A sandbox mounts the first read-only and the second writable, so a tool can write
+    its report but not change the configuration of another tool.
+    """
+    config, output = scratch / "config", scratch / "output"
+    for folder in (scratch, config, output):
+        folder.mkdir(mode=0o700, exist_ok=True)
+    return config, output
 
 
 async def scan(

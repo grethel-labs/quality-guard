@@ -56,7 +56,7 @@ class Clippy(BaseAdapter):
             "--locked",
             "--offline",
             "--target-dir",
-            str(unit.config_dir / "target"),
+            str(unit.output_dir / "target"),
             "--message-format=json",
             "--quiet",
             "--",

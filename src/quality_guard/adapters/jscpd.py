@@ -30,7 +30,7 @@ class Jscpd(BaseAdapter):
             "--reporters",
             "json",
             "--output",
-            str(unit.config_dir),
+            str(unit.output_dir),
             "--no-gitignore",
             "--silent",
         ]
@@ -42,7 +42,7 @@ class Jscpd(BaseAdapter):
 
     def parse(self, result: ProcessResult, unit: RunUnit) -> list[Finding]:
         expect_exit(result, (0,))
-        report = unit.config_dir / _REPORT
+        report = unit.output_dir / _REPORT
         if not report.is_file():
             raise AdapterError("wrote no report")
         findings = []

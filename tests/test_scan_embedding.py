@@ -9,7 +9,7 @@ from fakes import FakeAdapter, FakeExecutor
 from git_repo import GitRepo
 from quality_guard.execute import LocalExecutor, ProcessResult
 from quality_guard.rules.house import HouseRules
-from quality_guard.scan import Mode, scan
+from quality_guard.scan import Mode, scan, scratch_folders
 
 
 class Recorder(FakeExecutor):
@@ -84,6 +84,39 @@ async def test_every_folder_a_tool_runs_in_is_below_scratch_or_the_checkout(
     for folder in executor.folders:
         assert folder.is_relative_to(scratch) or folder.is_relative_to(git_repo.path)
     assert all(d.is_relative_to(scratch) for d in adapter.config_dirs)
+
+
+async def test_configuration_and_output_get_separate_folders_below_scratch(
+    house: HouseRules, git_repo: GitRepo, tmp_path: Path
+) -> None:
+    git_repo.write("a.py", "x\n")
+    git_repo.commit()
+    config, output = scratch_folders(tmp_path / "scratch")
+    adapter = FakeAdapter()
+    await scan(
+        git_repo.path,
+        house,
+        Mode.FULL,
+        FakeExecutor(),
+        adapters=[adapter],
+        trials={},
+        scratch=tmp_path / "scratch",
+    )
+    [unit] = adapter.seen
+    assert unit.config_dir.parent == config
+    assert unit.output_dir.parent == output
+    assert (config.stat().st_mode & 0o777, output.stat().st_mode & 0o777) == (0o700, 0o700)
+
+
+async def test_without_scratch_a_tool_still_gets_an_output_folder_of_its_own(
+    house: HouseRules, git_repo: GitRepo
+) -> None:
+    git_repo.write("a.py", "x\n")
+    git_repo.commit()
+    adapter = FakeAdapter()
+    await scan(git_repo.path, house, Mode.FULL, FakeExecutor(), adapters=[adapter], trials={})
+    [unit] = adapter.seen
+    assert unit.output_dir != unit.config_dir
 
 
 async def test_a_tool_that_runs_code_gets_its_own_sandbox_after_the_others(

@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from collections.abc import Mapping
 from dataclasses import dataclass
 from pathlib import Path
@@ -28,6 +29,8 @@ class RunUnit:
     rules: Mapping[str, Any]
     config_dir: Path  # outside the checkout; the adapter renders into it
     house_root: Path
+    # outside the checkout; the only folder a tool may write (reports, build output)
+    output_dir: Path = Path(os.devnull)
 
 
 class Adapter(Protocol):
