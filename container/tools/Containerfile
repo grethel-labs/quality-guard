@@ -9,6 +9,13 @@ WORKDIR /opt/tools/node
 COPY container/tools/node/package.json container/tools/node/package-lock.json ./
 RUN npm ci --no-audit --no-fund --ignore-scripts
 
+FROM docker.io/library/python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962 AS relay
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends gcc libc6-dev \
+    && rm -rf /var/lib/apt/lists/*
+COPY sandbox/relay.c /build/relay.c
+RUN cc -static -O2 -Wall -Wextra -Werror -o /build/relay /build/relay.c
+
 FROM docker.io/library/python:3.13.17-slim-trixie@sha256:d98cc29d3266e535dd9da1099688d9cb3ca4753813571e071763d17725460962 AS releases
 COPY scripts/install_releases.py tools.lock /build/
 RUN python -I /build/install_releases.py /build/tools.lock /opt/tools/bin
@@ -21,6 +28,9 @@ COPY --from=rust /usr/local/rustup /usr/local/rustup
 COPY --from=rust /usr/local/cargo /usr/local/cargo
 COPY --from=node /usr/local/bin/node /usr/local/bin/node
 COPY --from=node /opt/tools/node /opt/tools/node
+COPY --from=node /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/npm
+RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm
+COPY --from=relay /build/relay /opt/tools/bin/relay
 COPY --from=releases /opt/tools/bin /opt/tools/bin
 COPY container/tools/python/requirements.txt /tmp/requirements.txt
 RUN python -m venv /opt/tools/python \

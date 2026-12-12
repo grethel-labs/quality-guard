@@ -12,7 +12,7 @@ import hashlib
 import os
 import re
 import time
-from collections.abc import AsyncIterator, Callable, Sequence
+from collections.abc import AsyncIterator, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -25,12 +25,16 @@ from quality_guard.rules.effective import effective_rules
 from quality_guard.rules.house import load_house
 from quality_guard.rules.repofile import REPO_FILE, load_repo_file
 from quality_guard.runner.git import Git
+from quality_guard.runner.prepare import Prepared, plan_steps, prepare
 from quality_guard.runner.sandbox import Limits, Mount, Sandbox
 from quality_guard.scan import Mode, ScanResult, scan, scratch_folders
 from quality_guard.wire import FindingWire, GitCredential, Order, Reason, RunResult
 
 LogSink = Callable[[str], None]
-SandboxFactory = Callable[[Sequence[Mount]], AbstractAsyncContextManager[Executor]]
+# A sandbox with these mounts and environment; with a proxy socket, its way out is the proxy.
+SandboxFactory = Callable[
+    [Sequence[Mount], Mapping[str, str], Path | None], AbstractAsyncContextManager[Executor]
+]
 
 
 @dataclass(frozen=True)
@@ -44,15 +48,20 @@ class ToolsConfig:
     # None: a Podman sandbox from ``image``; tests put a stand-in here.
     sandbox: SandboxFactory | None = field(default=None, compare=False)
 
-    def open_sandbox(self, mounts: Sequence[Mount]) -> AbstractAsyncContextManager[Executor]:
+    def open_sandbox(
+        self, mounts: Sequence[Mount], env: Mapping[str, str], relay: Path | None = None
+    ) -> AbstractAsyncContextManager[Executor]:
         if self.sandbox is not None:
-            return self.sandbox(mounts)
-        return _podman(self, mounts)
+            return self.sandbox(mounts, env, relay)
+        return _podman(self, mounts, env, relay)
 
 
 @contextlib.asynccontextmanager
-async def _podman(tools: ToolsConfig, mounts: Sequence[Mount]) -> AsyncIterator[Executor]:
-    async with Sandbox(tools.image, mounts, {}, tools.limits, podman=tools.podman) as box:
+async def _podman(
+    tools: ToolsConfig, mounts: Sequence[Mount], env: Mapping[str, str], relay: Path | None
+) -> AsyncIterator[Executor]:
+    box = Sandbox(tools.image, mounts, env, tools.limits, podman=tools.podman, relay=relay)
+    async with box:
         yield box
 
 
@@ -132,6 +141,13 @@ async def execute(order: Order, work: Path, log: LogSink, tools: ToolsConfig) ->
             tracked = _use_base_overrides(repository.tree, tracked, base_file)
         log(f"{len(changed)} files changed since {base_sha[:12]}\n")
     gate = _gate(repository.tree, rules.tree)
+    prepared = Prepared()
+    if order.prepare:
+        steps = plan_steps(repository.tree, tracked, salt=tools.image)
+        if steps:
+            log(f"installing dependencies for {len(steps)} lock files\n")
+            deps = cache_folder(tools.cache / "deps", order)
+            prepared = await prepare(steps, repository.tree, deps, tools.open_sandbox)
     scratch = work / "scratch"
     config, output = scratch_folders(scratch)
     mounts = [
@@ -139,10 +155,12 @@ async def execute(order: Order, work: Path, log: LogSink, tools: ToolsConfig) ->
         Mount(rules.tree),
         Mount(config),
         Mount(output, writable=True),
+        *prepared.mounts,
     ]
+    env = prepared.env
     cache = ResultCache(cache_folder(tools.cache, order))
     log(f"scanning {len(tracked)} files\n")
-    async with tools.open_sandbox(mounts) as shared:
+    async with tools.open_sandbox(mounts, env) as shared:
         scanned = await scan(
             repository.tree,
             load_house(rules.tree),
@@ -156,9 +174,10 @@ async def execute(order: Order, work: Path, log: LogSink, tools: ToolsConfig) ->
             titles=titles,
             tracked=tracked,
             scratch=scratch,
-            isolated=lambda: tools.open_sandbox(mounts),
+            isolated=lambda: tools.open_sandbox(mounts, env),
         )
     result = _result(order, base_sha, changed, scanned)
+    result.notes += prepared.notes
     result.gate = gate
     log(f"{len(result.findings)} findings in {time.monotonic() - started:.0f} s\n")
     return result

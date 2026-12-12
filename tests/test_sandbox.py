@@ -156,3 +156,34 @@ async def test_a_podman_error_in_exec_is_a_sandbox_error(
 def test_a_mount_must_be_an_absolute_path() -> None:
     with pytest.raises(ValueError, match="absolute"):
         Mount(Path("relative"))
+
+
+async def test_with_a_relay_the_only_way_out_is_the_proxy_socket(
+    podman: tuple[str, Path], tmp_path: Path
+) -> None:
+    binary, log = podman
+    socket = tmp_path / "proxy" / "proxy.sock"
+    async with Sandbox("i", [], {}, Limits(), podman=binary, relay=socket):
+        pass
+    run = calls(log)[0]
+    assert "--network=none" in run
+    assert f"--volume={socket.parent}:{socket.parent}:ro" in run
+    assert run[-4:] == ["i", "/opt/tools/bin/relay", str(socket), "3128"]
+    for name in ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy"):
+        assert f"--env={name}=http://127.0.0.1:3128" in run
+
+
+async def test_a_folder_can_be_mounted_at_another_place(
+    podman: tuple[str, Path], tmp_path: Path
+) -> None:
+    binary, log = podman
+    modules, checkout = tmp_path / "cache" / "node_modules", tmp_path / "checkout"
+    mount = Mount(modules, target=checkout / "web" / "node_modules")
+    async with Sandbox("i", [Mount(checkout), mount], {}, Limits(), podman=binary):
+        pass
+    assert f"--volume={modules}:{checkout}/web/node_modules:ro" in calls(log)[0]
+
+
+def test_a_mount_target_must_be_absolute() -> None:
+    with pytest.raises(ValueError, match="absolute"):
+        Mount(Path("/a"), target=Path("b"))

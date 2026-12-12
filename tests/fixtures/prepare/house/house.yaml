@@ -1,0 +1,6 @@
+ty: {}
+tsc:
+  compilerOptions:
+    strict: true
+    target: es2023
+    types: []

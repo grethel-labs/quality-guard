@@ -15,7 +15,7 @@ ty:
   level: warning
 vulture:
   min-confidence: 60
-  ignore-names: [model_config, cls]
+  ignore-names: [model_config, cls, pytestmark]
   ignore-decorators: ["@field_validator", "@model_validator"]
   level: warning
 patterns:

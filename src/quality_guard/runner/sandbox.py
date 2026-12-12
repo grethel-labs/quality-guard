@@ -25,6 +25,15 @@ _KILL_AFTER = 5
 _PODMAN_FAILED = 125  # podman exec's own error, not the command's
 _TIMED_OUT = 124  # what timeout(1) answers
 HOME = "/home/sandbox"  # a tmpfs: tools may keep caches there for one scan
+RELAY = "/opt/tools/bin/relay"  # in the tools image; built from sandbox/relay.c
+RELAY_PORT = 3128
+
+
+def proxy_environment() -> dict[str, str]:
+    """Tells the package managers where the relay listens."""
+    proxy = f"http://127.0.0.1:{RELAY_PORT}"
+    names = ("HTTP_PROXY", "HTTPS_PROXY", "http_proxy", "https_proxy")
+    return {**dict.fromkeys(names, proxy), "NO_PROXY": "", "no_proxy": ""}
 
 
 class SandboxError(Exception):
@@ -35,10 +44,17 @@ class SandboxError(Exception):
 class Mount:
     source: Path
     writable: bool = False
+    target: Path | None = None  # None: the same path as on the runner
 
     def __post_init__(self) -> None:
-        if not self.source.is_absolute():
-            raise ValueError(f"a mount needs an absolute path: {self.source}")
+        for path in (self.source, self.target or self.source):
+            if not path.is_absolute():
+                raise ValueError(f"a mount needs an absolute path: {path}")
+
+    def volume(self) -> str:
+        return (
+            f"--volume={self.source}:{self.target or self.source}:{'rw' if self.writable else 'ro'}"
+        )
 
 
 @dataclass(frozen=True)
@@ -61,10 +77,17 @@ class Sandbox:
         *,
         podman: str = "podman",
         max_output: int = MAX_OUTPUT,
+        relay: Path | None = None,
     ) -> None:
+        """``relay`` is the proxy's Unix socket: then the container's first process
+        passes connections to it, and it is the only way out. Without it there is none."""
         self._image = image
         self._mounts = tuple(mounts)
-        self._env = {"HOME": HOME, "CARGO_TARGET_DIR": f"{HOME}/target", **env}
+        self._relay = relay
+        if relay is not None:
+            self._mounts += (Mount(relay.parent),)
+        proxy = proxy_environment() if relay is not None else {}
+        self._env = {"HOME": HOME, "CARGO_TARGET_DIR": f"{HOME}/target", **proxy, **env}
         self._limits = limits
         self._podman = podman
         self._max_output = max_output
@@ -91,21 +114,22 @@ class Sandbox:
             "--tmpfs=/tmp",
             f"--tmpfs={HOME}",
             *self._limit_flags(),
-            *(
-                f"--volume={m.source}:{m.source}:{'rw' if m.writable else 'ro'}"
-                for m in self._mounts
-            ),
+            *(m.volume() for m in self._mounts),
             *(f"--env={key}={value}" for key, value in self._env.items()),
             "--entrypoint=",
             self._image,
-            "sleep",
-            "infinity",
+            *self._first_process(),
         ]
         code, output = await _call(arguments, 900)
         if code != 0:
             raise SandboxError(f"the sandbox did not start: {_last_line(output)}")
         self._name = name
         return self
+
+    def _first_process(self) -> list[str]:
+        if self._relay is None:
+            return ["sleep", "infinity"]
+        return [RELAY, str(self._relay), str(RELAY_PORT)]
 
     def _limit_flags(self) -> list[str]:
         if not self._limits.cgroups:

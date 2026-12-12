@@ -1,7 +1,7 @@
 """One run on a runner: Git, rules and scan put together, with stand-in tools."""
 
 import contextlib
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
 from pathlib import Path
 
 import pytest
@@ -37,10 +37,16 @@ class Boxes:
     def __init__(self, executor: Executor) -> None:
         self.executor = executor
         self.mounts: list[tuple[Mount, ...]] = []
+        self.envs: list[dict[str, str]] = []
+        self.relays: list[Path | None] = []
 
     @contextlib.asynccontextmanager
-    async def __call__(self, mounts: Sequence[Mount]) -> AsyncIterator[Executor]:
+    async def __call__(
+        self, mounts: Sequence[Mount], env: Mapping[str, str], relay: Path | None
+    ) -> AsyncIterator[Executor]:
         self.mounts.append(tuple(mounts))
+        self.envs.append(dict(env))
+        self.relays.append(relay)
         yield self.executor
 
 
@@ -164,3 +170,40 @@ async def test_the_cache_is_kept_per_repository(server: GitServer, tmp_path: Pat
     folders = list((tmp_path / "cache").iterdir())
     assert len(folders) == 1
     assert folders[0].name.startswith("acme_app-")
+
+
+class Installer(FakeExecutor):
+    """Answers npm ci as if it had installed something."""
+
+    async def run(self, argv: Sequence[str], cwd: Path, timeout: float) -> ProcessResult:
+        if argv[:2] == ["npm", "ci"]:
+            (cwd / "node_modules").mkdir()
+            return ProcessResult(0, "", "")
+        return await super().run(argv, cwd, timeout)
+
+
+async def test_dependencies_are_installed_through_the_proxy_and_mounted_read_only(
+    server: GitServer, tmp_path: Path
+) -> None:
+    sha = server.commit(
+        "app", "topic", {"web/package.json": "{}", "web/package-lock.json": "{}"}, "feat: web"
+    )
+    boxes = Boxes(Installer())
+    result = await run(tmp_path, order(server, sha), boxes)
+    install, shared = boxes.mounts[0], boxes.mounts[1]
+    assert boxes.relays[0] is not None
+    assert boxes.relays[1] is None
+    checkout = tmp_path / "work" / "checkout"
+    modules = next(m for m in shared if m.target == checkout / "web" / "node_modules")
+    assert not modules.writable
+    assert any(m.writable for m in install)
+    assert "prepare: npm in web" in result.notes
+
+
+async def test_without_prepare_nothing_is_installed(server: GitServer, tmp_path: Path) -> None:
+    sha = server.commit(
+        "app", "topic", {"web/package.json": "{}", "web/package-lock.json": "{}"}, "feat: web"
+    )
+    boxes = Boxes(Installer())
+    await run(tmp_path, order(server, sha, prepare=False), boxes)
+    assert boxes.relays == [None]
