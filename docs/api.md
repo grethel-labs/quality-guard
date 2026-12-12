@@ -110,3 +110,12 @@ A runner calls three routes with its `qgr_` token.
 
 Only the runner that holds a run may log or complete it (else `409`). A run that is
 silent for 10 minutes is queued again; after 3 attempts it ends as an error.
+
+`GET /runner/v1/authority` needs no token. Only a controller started with
+`--local-runner` and its own authority answers it (else `404`): with the authority's
+certificate (`ca_pem`) and `proof`, the hex HMAC-SHA256 under the local runner's token
+of `quality-guard authority v1\n` followed by `ca_pem`. A runner with
+`--ca-from-server` fetches it without checking the certificate, takes it only when
+the proof matches its token and the certificate is an authority, and from then on
+trusts that authority alone. That is how the runner beside the controller in one
+application learns it without a shared folder.

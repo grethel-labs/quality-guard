@@ -87,6 +87,49 @@ quality-guard runner --server https://qg.example.org:8443 --token-file runner-to
 - Checkouts live in `WORK/runs` and are removed after each run; caches of results and
   installed dependencies live in `WORK/cache`.
 
+### Controller and runner as containers
+
+The image `ghcr.io/grethel-labs/quality-guard` (from 0.1.0, `container/service/Containerfile`)
+holds both parts and the tools' files. That is how OpsTend runs them
+([`integration/opstend`](../integration/opstend/README.md)), and how this runs by hand:
+
+```sh
+token=$(openssl rand -hex 24)
+podman run -d --name qg-server --read-only --tmpfs /tmp -p 8445:8445 -v qg-data:/data \
+    -e QUALITY_GUARD_PUBLIC_URL=https://qg.example.org:8445 -e QUALITY_GUARD_RUNNER_TOKEN=$token \
+    ghcr.io/grethel-labs/quality-guard:0.1.0 \
+    server --data /data --listen 0.0.0.0:8445 --name server --local-runner
+podman run -d --name qg-runner --security-opt unmask=/proc/* \
+    -v qg-work:/work -e QUALITY_GUARD_RUNNER_TOKEN=$token \
+    ghcr.io/grethel-labs/quality-guard:0.1.0 \
+    runner --server https://server:8445 --ca-from-server --work /work \
+    --nested --tools-rootfs /opt/quality-guard/tools-root
+```
+
+(The runner must reach the server by the name `server`: a shared network with that alias.)
+
+- `--local-runner` registers the runner `local` with the token in
+  `QUALITY_GUARD_RUNNER_TOKEN` (at least 24 characters); a changed token replaces it.
+  The controller then also hands its authority to that runner, with a proof under the
+  token: `--ca-from-server` takes it only when the proof matches
+  ([API](api.md#runners)). The two need no shared folder; with `--userns=auto` each
+  container has user IDs of its own, and Podman gives a shared volume to the last
+  one that mounted it.
+- `--handover DIR` writes the authority's certificate (`ca.pem`) to a folder instead,
+  for setups where the runner reads it from there (`--ca`).
+- `--tools-rootfs DIR` runs each sandbox from a folder of files instead of an image:
+  no image store, nothing copied per scan, the root mounted read-only.
+- `--nested` is for a runner inside a container: its sandboxes map only the runner's
+  own user (no subordinate IDs), share its UTS namespace and have no cgroup limits of
+  their own; the container's limits apply. They keep their own mount, PID, IPC and
+  network namespaces, with no network, no capabilities and a read-only root.
+- The runner's container needs `unmask=/proc/*`, so that the sandboxes can mount their
+  own `/proc`, and nothing else: no extra capability, no device, no host user namespace.
+  Storage uses the `vfs` driver, which needs no `/dev/fuse`. On hosts with AppArmor
+  its profile must allow user namespaces and the mounts of a container inside them;
+  OpsTend brings such a profile (`opstend-nested`). Podman's default profile denies
+  both.
+
 ### Pipeline
 
 ```sh
@@ -145,3 +188,18 @@ Not tried:
 - More than one runner, a runner on another host.
 - A controller behind a reverse proxy.
 - The AI step: `--no-ai` and the `ai` flag are stored but nothing uses them yet.
+- An installation through OpsTend itself, a scan on a host other than this one, and
+  Ubuntu's restriction of user namespaces.
+
+Tried on 2026-12-12 with the service image:
+
+- Rootless Podman on one host, with OpsTend's container options (all capabilities
+  dropped but five, no new privileges, `--userns=auto`, 1024 processes) and
+  `unmask=/proc/*` for the runner: `scripts/e2e.py --image` passed all six steps, the
+  runner taking the authority from the controller (`--ca-from-server`).
+- Debian 13 with Podman 5.4.2 and AppArmor, rootful as OpsTend runs it: both parts
+  started with exactly the commands OpsTend builds from the adapter, the runner under
+  OpsTend's profile `opstend-nested`. It took the authority and asked for work. A
+  sandbox started inside it saw 6 processes, only the loopback interface, a read-only
+  root, one user ID and no capabilities; AppArmor denied nothing. Under the profile of
+  every container AppArmor refused the sandbox (`userns_create`, then its mounts).

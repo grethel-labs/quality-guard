@@ -2,13 +2,23 @@
 
 import json
 import os
+import re
 import stat
 import sys
 from pathlib import Path
 
 import pytest
 
-from quality_guard.runner.sandbox import Limits, Mount, Sandbox, SandboxError
+from quality_guard.runner.sandbox import (
+    BASE_PATH,
+    TOOLS_ENV,
+    Limits,
+    Mount,
+    Sandbox,
+    SandboxError,
+)
+
+ROOT = Path(__file__).resolve().parent.parent
 
 FAKE = """#!{python}
 import json, os, sys
@@ -64,6 +74,8 @@ async def test_the_container_is_shut_off_and_holds_only_what_it_is_given(
     assert command(run) == "run"
     for flag in (
         "--network=none",
+        "--pid=private",
+        "--ipc=private",
         "--cap-drop=all",
         "--security-opt=no-new-privileges",
         "--userns=keep-id",
@@ -113,6 +125,42 @@ async def test_without_cgroups_there_are_no_limits(
     run = calls(log)[0]
     assert "--cgroups=disabled" in run
     assert not any(part.startswith(("--memory", "--cpus", "--pids-limit")) for part in run)
+
+
+async def test_a_runner_in_a_container_runs_the_tools_from_a_root_folder(
+    podman: tuple[str, Path], tmp_path: Path
+) -> None:
+    binary, log = podman
+    root = tmp_path / "tools-root"
+    async with Sandbox(root, [], {"VIRTUAL_ENV": "/v"}, Limits(nested=True), podman=binary):
+        pass
+    run = calls(log)[0]
+    assert run[-4:] == ["--rootfs", str(root), "sleep", "infinity"]
+    assert not any(part.startswith("--pull") for part in run)
+    for flag in (
+        "--user=0:0",
+        "--uts=host",
+        "--pid=private",
+        "--ipc=private",
+        "--cgroups=disabled",
+        "--network=none",
+        "--cap-drop=all",
+        "--security-opt=no-new-privileges",
+        "--read-only",
+        f"--env=PATH={TOOLS_ENV['PATH']}",
+        "--env=VIRTUAL_ENV=/v",
+    ):
+        assert flag in run, flag
+    assert "--userns=keep-id" not in run
+    assert not any(part.startswith(("--memory", "--cpus", "--pids-limit")) for part in run)
+
+
+def test_the_tools_environment_is_the_one_of_the_tools_image() -> None:
+    containerfile = (ROOT / "container" / "tools" / "Containerfile").read_text()
+    block = containerfile[containerfile.rindex("ENV PATH=") + len("ENV ") :]
+    pairs = re.findall(r"([A-Z_]+)=(\S+)", block.split("\nRUN", 1)[0])
+    declared = {name: value.replace("$PATH", BASE_PATH) for name, value in pairs}
+    assert declared == TOOLS_ENV
 
 
 async def test_a_command_that_times_out_says_so(

@@ -63,3 +63,25 @@ jobs:
       - run: uv sync --locked
       # Tests marked network reach the package registries; they run by hand.
       - run: uv run pytest -m "podman and not network" -o addopts=""
+
+  service:
+    name: service image, controller and runner as containers
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: ${{ env.UV_VERSION }}
+          enable-cache: false
+      - run: scripts/tools_image.sh build
+      - name: Build the service image
+        run: |
+          podman --cgroup-manager=cgroupfs build -f container/service/Containerfile \
+            --build-arg TOOLS_IMAGE=localhost/quality-guard-tools:dev -t localhost/quality-guard:dev .
+      - run: uv sync --locked
+      # The whole cycle against Forgejo, with both parts started the way OpsTend starts
+      # them; the runner's sandboxes run inside its container.
+      - run: uv run python scripts/e2e.py --image localhost/quality-guard:dev

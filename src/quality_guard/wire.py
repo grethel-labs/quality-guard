@@ -6,6 +6,8 @@ Shape from repo-guard 568ca0f (wire.py); the messages are quality-guard's own.
 
 from __future__ import annotations
 
+import hashlib
+import hmac
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict
@@ -104,3 +106,13 @@ class LogLines(_Wire):
 
 class Hello(_Wire):
     version: str = ""
+
+
+AUTHORITY_LABEL = b"quality-guard authority v1\n"
+
+
+def authority_proof(token: str, ca_pem: str) -> str:
+    """Says that whoever holds ``token`` hands out ``ca_pem``: the controller to the
+    runner beside it (``--local-runner``, ``--ca-from-server``)."""
+    message = AUTHORITY_LABEL + ca_pem.encode("ascii")
+    return hmac.new(token.encode(), message, hashlib.sha256).hexdigest()

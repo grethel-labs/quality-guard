@@ -27,6 +27,16 @@ _TIMED_OUT = 124  # what timeout(1) answers
 HOME = "/home/sandbox"  # a tmpfs: tools may keep caches there for one scan
 RELAY = "/opt/tools/bin/relay"  # in the tools image; built from sandbox/relay.c
 RELAY_PORT = 3128
+# The tools image's own environment (container/tools/Containerfile). A root folder has
+# no image configuration, so a sandbox started from one sets it itself.
+BASE_PATH = "/usr/local/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin"
+TOOLS_ENV = {
+    "PATH": "/opt/tools/bin:/opt/tools/python/bin:/opt/tools/node/node_modules/.bin:"
+    f"/usr/local/cargo/bin:{BASE_PATH}",
+    "RUSTUP_HOME": "/usr/local/rustup",
+    "CARGO_HOME": "/usr/local/cargo",
+    "LANG": "C.UTF-8",
+}
 
 
 def proxy_environment() -> dict[str, str]:
@@ -63,6 +73,10 @@ class Limits:
     cpus: float = 2.0
     pids: int = 2048
     cgroups: bool = True  # False for hosts without cgroup delegation: then no limits
+    # The runner runs in an unprivileged container itself: it has no subordinate IDs, so
+    # root in the sandbox is the runner's own user, and the sandbox may not set a host
+    # name. The outer container's limits apply instead of cgroups.
+    nested: bool = False
 
 
 class Sandbox:
@@ -70,7 +84,7 @@ class Sandbox:
 
     def __init__(
         self,
-        image: str,
+        image: str | Path,
         mounts: Sequence[Mount],
         env: Mapping[str, str],
         limits: Limits,
@@ -80,14 +94,18 @@ class Sandbox:
         relay: Path | None = None,
     ) -> None:
         """``relay`` is the proxy's Unix socket: then the container's first process
-        passes connections to it, and it is the only way out. Without it there is none."""
+        passes connections to it, and it is the only way out. Without it there is none.
+
+        ``image`` names the tools image, or, as a path, a folder that holds the tools
+        image's files: a runner in a container starts the sandbox from that."""
         self._image = image
         self._mounts = tuple(mounts)
         self._relay = relay
         if relay is not None:
             self._mounts += (Mount(relay.parent),)
         proxy = proxy_environment() if relay is not None else {}
-        self._env = {"HOME": HOME, "CARGO_TARGET_DIR": f"{HOME}/target", **proxy, **env}
+        own = TOOLS_ENV if isinstance(image, Path) else {}
+        self._env = {**own, "HOME": HOME, "CARGO_TARGET_DIR": f"{HOME}/target", **proxy, **env}
         self._limits = limits
         self._podman = podman
         self._max_output = max_output
@@ -101,15 +119,14 @@ class Sandbox:
             "run",
             "--detach",
             "--rm",
-            "--pull=missing",
             f"--name={name}",
             "--network=none",
+            "--pid=private",
+            "--ipc=private",
             "--cap-drop=all",
             "--security-opt=no-new-privileges",
             "--security-opt=label=disable",
-            "--userns=keep-id",
-            # The runner's own user: it can read the runner's private folders, no others.
-            f"--user={os.getuid()}:{os.getgid()}",
+            *self._user_flags(),
             "--read-only",
             "--tmpfs=/tmp",
             f"--tmpfs={HOME}",
@@ -117,7 +134,7 @@ class Sandbox:
             *(m.volume() for m in self._mounts),
             *(f"--env={key}={value}" for key, value in self._env.items()),
             "--entrypoint=",
-            self._image,
+            *self._image_flags(),
             *self._first_process(),
         ]
         code, output = await _call(arguments, 900)
@@ -126,13 +143,24 @@ class Sandbox:
         self._name = name
         return self
 
+    def _user_flags(self) -> list[str]:
+        if self._limits.nested:
+            return ["--user=0:0", "--uts=host"]
+        # The runner's own user: it can read the runner's private folders, no others.
+        return ["--userns=keep-id", f"--user={os.getuid()}:{os.getgid()}"]
+
+    def _image_flags(self) -> list[str]:
+        if isinstance(self._image, Path):
+            return ["--rootfs", str(self._image)]  # a switch: the path takes the image's place
+        return ["--pull=missing", self._image]
+
     def _first_process(self) -> list[str]:
         if self._relay is None:
             return ["sleep", "infinity"]
         return [RELAY, str(self._relay), str(RELAY_PORT)]
 
     def _limit_flags(self) -> list[str]:
-        if not self._limits.cgroups:
+        if not self._limits.cgroups or self._limits.nested:
             return ["--cgroups=disabled"]
         flags = [f"--pids-limit={self._limits.pids}", f"--cpus={self._limits.cpus}"]
         if self._limits.memory_mb:

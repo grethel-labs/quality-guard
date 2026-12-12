@@ -10,6 +10,7 @@ import logging
 import os
 import subprocess
 import sys
+import time
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import asdict
@@ -31,19 +32,23 @@ from quality_guard.rules.effective import effective_rules
 from quality_guard.rules.house import ConfigError, HouseRules, load_house
 from quality_guard.rules.merge import RuleError
 from quality_guard.rules.repofile import load_repo_file
-from quality_guard.runner.client import ServerClient
+from quality_guard.runner.client import ServerClient, ServerError, fetch_authority
 from quality_guard.runner.job import ToolsConfig, execute
 from quality_guard.runner.main import Runner
 from quality_guard.runner.sandbox import Limits
 from quality_guard.sarif import to_sarif
 from quality_guard.scan import Mode, ScanError, ScanResult, scan
 from quality_guard.server.app import create_app
+from quality_guard.server.local_runner import Authority, authority_proof, register_local_runner
 from quality_guard.server.state import ADMIN_FILE
 from quality_guard.server.tls import ensure_certificate
 from quality_guard.terminal import printable
 from quality_guard.trials import compare_trials
 
 _SHOWN = 100
+PUBLIC_URL_VARIABLE = "QUALITY_GUARD_PUBLIC_URL"
+RUNNER_CREDENTIAL_VARIABLE = "QUALITY_GUARD_RUNNER_TOKEN"
+WAIT_FOR_FILES = 120.0  # seconds a runner waits for the controller beside it
 
 
 class _UsageError(Exception):
@@ -182,15 +187,39 @@ def _listen(text: str) -> tuple[str, int]:
 def _server(arguments: argparse.Namespace) -> int:
     data = Path(arguments.data)
     host, port = _listen(arguments.listen)
+    if not arguments.public_url:
+        raise _UsageError(f"--public-url or ${PUBLIC_URL_VARIABLE} is needed")
     if bool(arguments.cert) != bool(arguments.key):
         raise _UsageError("--cert and --key go together")
+    if arguments.cert and arguments.handover:
+        raise _UsageError("--handover passes on the controller's own authority; not with --cert")
     app = create_app(data, public_url=arguments.public_url)
-    if arguments.cert:
-        certificate, key = Path(arguments.cert), Path(arguments.key)
-    else:
-        names = tuple(n for n in [urlsplit(arguments.public_url).hostname] if n)
-        certificate, key, authority = ensure_certificate(data / "tls", names)
-        logging.info("runners and pipelines trust this certificate: %s", authority)
+    token = ""
+    try:
+        if arguments.local_runner:
+            token = os.environ.get(RUNNER_CREDENTIAL_VARIABLE, "").strip()
+            try:
+                register_local_runner(app.state.controller.store, token)
+            except ValueError as error:
+                raise _UsageError(
+                    f"--local-runner: ${RUNNER_CREDENTIAL_VARIABLE}: {error}"
+                ) from error
+        if arguments.cert:
+            certificate, key = Path(arguments.cert), Path(arguments.key)
+        else:
+            names = [urlsplit(arguments.public_url).hostname or "", *arguments.name]
+            certificate, key, authority = ensure_certificate(
+                data / "tls", tuple(dict.fromkeys(n for n in names if n))
+            )
+            logging.info("runners and pipelines trust this certificate: %s", authority)
+            if arguments.handover:
+                _hand_over(authority, Path(arguments.handover))
+            if arguments.local_runner:
+                ca_pem = authority.read_text(encoding="ascii")
+                app.state.authority = Authority(ca_pem=ca_pem, proof=authority_proof(token, ca_pem))
+    except BaseException:
+        app.state.controller.close()
+        raise
     logging.info("the administrator's token is in %s", data / ADMIN_FILE)
     try:
         uvicorn.run(
@@ -206,18 +235,70 @@ def _server(arguments: argparse.Namespace) -> int:
     return 0
 
 
+def _hand_over(authority: Path, folder: Path) -> None:
+    """Puts the authority's certificate where the runner beside the controller reads it.
+    It is public; the folder may be shared by containers with different user IDs."""
+    folder.mkdir(parents=True, exist_ok=True)
+    partial = folder / ".ca.pem.new"
+    partial.write_bytes(authority.read_bytes())
+    partial.chmod(0o644)
+    partial.replace(folder / "ca.pem")
+
+
+def _wait_for(path: Path, what: str) -> None:
+    """The controller beside the runner may still be starting and write it soon."""
+    deadline = time.monotonic() + WAIT_FOR_FILES
+    if not path.is_file():
+        logging.info("waiting for %s: %s", what, path)
+    while not path.is_file():
+        if time.monotonic() >= deadline:
+            raise _UsageError(f"{what} is missing: {path}")
+        time.sleep(1)
+
+
+def _authority_from(server: str, token: str) -> str:
+    """The controller beside the runner may still be starting."""
+    deadline = time.monotonic() + WAIT_FOR_FILES
+    while True:
+        try:
+            return fetch_authority(server, token)
+        except ServerError as error:
+            if time.monotonic() >= deadline or "proof" in str(error):
+                raise _UsageError(f"--ca-from-server: {error}") from error
+            logging.info("waiting for the controller's authority: %s", error)
+        time.sleep(2)
+
+
+def _runner_token(arguments: argparse.Namespace) -> str:
+    if arguments.token_file:
+        token_file = Path(arguments.token_file)
+        if not token_file.is_file():
+            raise _UsageError(f"the runner's token file is missing: {token_file}")
+        return token_file.read_text().strip()
+    token = os.environ.get(RUNNER_CREDENTIAL_VARIABLE, "").strip()
+    if not token:
+        raise _UsageError(f"--token-file or ${RUNNER_CREDENTIAL_VARIABLE} is needed")
+    return token
+
+
 def _runner(arguments: argparse.Namespace) -> int:
-    token_file = Path(arguments.token_file)
-    if not token_file.is_file():
-        raise _UsageError(f"the runner's token file is missing: {token_file}")
+    token = _runner_token(arguments)
     work = Path(arguments.work)
-    ca_pem = Path(arguments.ca).read_text(encoding="ascii") if arguments.ca else ""
+    ca_pem = ""
+    if arguments.ca:
+        _wait_for(Path(arguments.ca), "the controller's authority")
+        ca_pem = Path(arguments.ca).read_text(encoding="ascii")
+    elif arguments.ca_from_server:
+        ca_pem = _authority_from(arguments.server, token)
+    image: str | Path = arguments.tools_image
+    if arguments.tools_rootfs:
+        image = Path(arguments.tools_rootfs).resolve()
     tools = ToolsConfig(
-        image=arguments.tools_image,
-        limits=Limits(cgroups=not arguments.no_cgroups),
+        image=image,
+        limits=Limits(cgroups=not arguments.no_cgroups, nested=arguments.nested),
         cache=work / "cache",
     )
-    client = ServerClient(arguments.server, token_file.read_text().strip(), ca_pem=ca_pem)
+    client = ServerClient(arguments.server, token, ca_pem=ca_pem)
     runner = Runner(client, work / "runs", lambda o, folder, log: execute(o, folder, log, tools))
     with contextlib.suppress(KeyboardInterrupt):  # the operator stopped it
         asyncio.run(runner.run_forever())
@@ -243,21 +324,51 @@ def _remote(arguments: argparse.Namespace) -> int:
 def _service_commands(commands: Any) -> None:
     server = commands.add_parser("server", help="run the controller")
     server.add_argument("--data", required=True, help="folder for the database and keys")
-    server.add_argument("--public-url", required=True, help="where people and runners reach it")
+    server.add_argument(
+        "--public-url",
+        default=os.environ.get(PUBLIC_URL_VARIABLE, ""),
+        help=f"where people and runners reach it (default: ${PUBLIC_URL_VARIABLE})",
+    )
     server.add_argument("--listen", default="0.0.0.0:8443", help="HOST:PORT")
     server.add_argument("--cert", help="certificate file; without it one is made")
     server.add_argument("--key", help="key file of --cert")
+    server.add_argument(
+        "--name", action="append", default=[], help="a further name of its certificate"
+    )
+    server.add_argument("--handover", help="folder to put the authority's certificate in")
+    server.add_argument(
+        "--local-runner",
+        action="store_true",
+        help=f"register the runner beside it, whose token is ${RUNNER_CREDENTIAL_VARIABLE}",
+    )
     runner = commands.add_parser("runner", help="run scans for a controller")
     runner.add_argument("--server", required=True, help="the controller's URL")
-    runner.add_argument("--token-file", required=True, help="file with the runner's token")
-    runner.add_argument("--work", required=True, help="folder for checkouts and caches")
     runner.add_argument(
+        "--token-file",
+        help=f"file with the runner's token (default: ${RUNNER_CREDENTIAL_VARIABLE})",
+    )
+    runner.add_argument("--work", required=True, help="folder for checkouts and caches")
+    tools = runner.add_mutually_exclusive_group()
+    tools.add_argument(
         "--tools-image",
         default=os.environ.get("QUALITY_GUARD_TOOLS_IMAGE", "localhost/quality-guard-tools:dev"),
     )
-    runner.add_argument("--ca", help="certificate of the controller's authority")
+    tools.add_argument("--tools-rootfs", help="folder with the tools image's files")
+    trust = runner.add_mutually_exclusive_group()
+    trust.add_argument("--ca", help="certificate of the controller's authority")
+    trust.add_argument(
+        "--ca-from-server",
+        action="store_true",
+        help="take the authority from the controller beside it (--local-runner), checked "
+        "with the runner's token",
+    )
     runner.add_argument(
         "--no-cgroups", action="store_true", help="for hosts without cgroup delegation"
+    )
+    runner.add_argument(
+        "--nested",
+        action="store_true",
+        help="the runner runs in an unprivileged container (see docs/operations.md)",
     )
     for mode in ("check", "full"):
         remote = commands.add_parser(mode, help=f"start a {mode} run on a controller")

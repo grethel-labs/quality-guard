@@ -6,7 +6,7 @@ import pytest
 
 from fakes import FakeAdapter, FakeExecutor
 from git_repo import GitRepo
-from quality_guard import cli
+from quality_guard import __version__, cli
 from quality_guard.execute import ProcessResult
 from quality_guard.terminal import printable
 
@@ -44,7 +44,7 @@ def scan(checkout: GitRepo, house: Path, *more: str) -> int:
 
 def test_version(capsys: pytest.CaptureFixture[str]) -> None:
     assert cli.main(["--version"]) == 0
-    assert capsys.readouterr().out.strip() == "quality-guard 0.1.0.dev0"
+    assert capsys.readouterr().out.strip() == f"quality-guard {__version__}"
 
 
 def test_clean_scan_passes(
