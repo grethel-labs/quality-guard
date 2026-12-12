@@ -140,6 +140,8 @@ Not tried:
 
 - GitHub and GitLab: the webhook parsing and the status calls are tested against
   recorded payloads only.
-- A runner with cgroup limits on, more than one runner, a runner on another host.
+- A whole runner with cgroup limits on. The sandbox tests run with them in CI
+  (`ubuntu-24.04`, rootless Podman); the runs above did not.
+- More than one runner, a runner on another host.
 - A controller behind a reverse proxy.
 - The AI step: `--no-ai` and the `ai` flag are stored but nothing uses them yet.
