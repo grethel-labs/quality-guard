@@ -192,7 +192,15 @@ jobs:
             echo
             echo "\`quality-guard-$VERSION.cdx.json\` is the image's CycloneDX SBOM; it is also"
             echo "attached to the image as a signed attestation, next to the build provenance."
-            echo "The OpsTend adapter is \`integration/opstend/adapter.yaml\`."
+            echo "\`opstend-adapter.yaml\` is the OpsTend adapter of this release, with the image"
+            echo "pinned to this digest: OpsTend's catalog takes it over unchanged."
           } >> "$RUNNER_TEMP/notes.md"
+          # The adapter of this release: its version and the image by digest.
+          sed -e "s|^version: .*|version: \"$VERSION\"|" \
+            -e "s|image: $IMAGE:[^ ]*|image: $IMAGE:$VERSION@$DIGEST|" \
+            integration/opstend/adapter.yaml > opstend-adapter.yaml
+          grep -qx "version: \"$VERSION\"" opstend-adapter.yaml
+          [ "$(grep -c "image: $IMAGE:$VERSION@$DIGEST" opstend-adapter.yaml)" = 2 ]
           gh release edit "$TAG" --repo "$GITHUB_REPOSITORY" --notes-file "$RUNNER_TEMP/notes.md"
-          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber "quality-guard-$VERSION.cdx.json"
+          gh release upload "$TAG" --repo "$GITHUB_REPOSITORY" --clobber \
+            "quality-guard-$VERSION.cdx.json" opstend-adapter.yaml

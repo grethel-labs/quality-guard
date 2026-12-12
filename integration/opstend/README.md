@@ -3,8 +3,8 @@
 `adapter.yaml` describes quality-guard as an application for
 [OpsTend](https://github.com/grethel-labs/opstend): the controller (`server`) and one
 runner (`runner`) as two services of one application, from the image of a release.
-OpsTend keeps a copy of it in its catalog, with the image pinned to its digest; copy it
-unchanged from a release.
+Each release carries `opstend-adapter.yaml`: this file with the release's version and
+the image pinned to its digest. OpsTend's catalog takes that asset over unchanged.
 
 ## How the parts find each other
 
