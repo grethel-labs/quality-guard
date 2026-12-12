@@ -80,8 +80,11 @@ exclude = ["tests/fixtures/"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["tests"]
-addopts = "-q -m 'not tools'"
-markers = ["tools: runs the real tools; scripts/tools_image.sh test"]
+addopts = "-q -m 'not tools and not podman'"
+markers = [
+    "tools: runs the real tools; scripts/tools_image.sh test",
+    "podman: needs Podman and the tools image; uv run pytest -m podman",
+]
 asyncio_mode = "auto"
 asyncio_default_fixture_loop_scope = "function"
 filterwarnings = ["error"]

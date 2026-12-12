@@ -29,7 +29,7 @@ class Executor(Protocol):
     async def run(self, argv: Sequence[str], cwd: Path, timeout: float) -> ProcessResult: ...
 
 
-class _Capture:
+class Capture:
     def __init__(self, limit: int) -> None:
         self.limit = limit
         self.data = bytearray()
@@ -68,7 +68,7 @@ class LocalExecutor:
             return ProcessResult(127, "", f"{argv[0]}: {error.strerror}")
         assert process.stdout is not None
         assert process.stderr is not None
-        out, err = _Capture(self.max_output), _Capture(self.max_output)
+        out, err = Capture(self.max_output), Capture(self.max_output)
         timed_out = False
         try:
             async with asyncio.timeout(timeout):
