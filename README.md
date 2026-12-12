@@ -3,10 +3,15 @@
 Enforces one house standard for repository structure, logic structure and code rules,
 across every language in a repository.
 
-**Status: early development, no release.** What exists is the analysis core: a command
-that scans a Git checkout with about thirty tools under one set of rules. The
-controller, the runners, the API, the AI repair step and the web interface are designed
-but not built.
+**Status: early development, no release.** What exists:
+
+- the analysis core: a command that scans a Git checkout with about thirty tools under
+  one set of rules;
+- a controller that takes webhooks from GitHub, GitLab and Forgejo or Gitea and sets
+  commit statuses, runners that scan in a Podman sandbox, and an API with a command for
+  pipelines; see [docs/operations.md](docs/operations.md).
+
+The AI repair step and the web interface are designed but not built.
 
 ## What a scan does
 
@@ -70,7 +75,8 @@ Tried on 2026-12-08, full scan with the example rules in the tools image:
 | opstend | 22 | 8.9 s | 777 such comments, 2 dummy passwords in test URLs, 1 file name |
 
 A check of one changed file in opstend took 4 s (8 s including container start), against
-a goal of under 60 s.
+a goal of under 60 s. Through the controller and a runner, with the dependencies
+installed, see [docs/operations.md](docs/operations.md#tried-and-not-tried).
 
 Read these numbers with care:
 
@@ -89,8 +95,10 @@ Read these numbers with care:
 
 ## More
 
-The design is in [`docs/superpowers/specs`](docs/superpowers/specs), the plan of the
-analysis core in [`docs/superpowers/plans`](docs/superpowers/plans).
+Running the controller and runners: [docs/operations.md](docs/operations.md); the API:
+[docs/api.md](docs/api.md). The design is in
+[`docs/superpowers/specs`](docs/superpowers/specs), the plans in
+[`docs/superpowers/plans`](docs/superpowers/plans).
 
 ## Licence
 
