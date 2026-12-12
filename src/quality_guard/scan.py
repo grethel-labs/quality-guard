@@ -18,6 +18,7 @@ from quality_guard import __version__
 from quality_guard.adapters.base import Adapter, AdapterError, RunUnit
 from quality_guard.adapters.registry import ADAPTERS, TRIALS
 from quality_guard.cache import ResultCache, cache_key
+from quality_guard.commits import check_titles
 from quality_guard.detect import (
     PartFiles,
     assign_parts,
@@ -31,7 +32,13 @@ from quality_guard.findings import Finding, with_fingerprints
 from quality_guard.layout import check_layout
 from quality_guard.rules.effective import effective_rules
 from quality_guard.rules.house import HouseRules
-from quality_guard.rules.repofile import Exclusion, OverrideEntry, RepoFile, load_repo_file
+from quality_guard.rules.repofile import (
+    REPO_FILE,
+    Exclusion,
+    OverrideEntry,
+    RepoFile,
+    load_repo_file,
+)
 from quality_guard.suppressions import find_suppressions
 
 BATCH = 500
@@ -370,9 +377,21 @@ def _suppressions(repository: _Repository) -> list[Finding]:
     return findings
 
 
-def _layout(repository: _Repository) -> list[Finding]:
+def _root_rules(repository: _Repository) -> dict[str, Any]:
     kind = next((p.part.kind for p in repository.parts if p.part.path == ""), "")
-    return check_layout([_shown(n) for n in repository.tracked], repository.rules(kind))
+    return repository.rules(kind)
+
+
+def _layout(repository: _Repository) -> list[Finding]:
+    return check_layout([_shown(n) for n in repository.tracked], _root_rules(repository))
+
+
+def _override_changed(repository: _Repository) -> list[Finding]:
+    """A change of the rules is worth a look, even when it has a reason."""
+    if repository.changed is None or REPO_FILE not in repository.changed:
+        return []
+    message = "this change sets its own rules; a person should look at the reasons"
+    return [Finding("house", "house/override-changed", REPO_FILE, 0, message, "warning")]
 
 
 async def scan(
@@ -386,6 +405,7 @@ async def scan(
     adapters: Sequence[Adapter] = ADAPTERS,
     trials: Mapping[str, str] = TRIALS,
     parallel: int = os.cpu_count() or 2,
+    titles: Sequence[str] = (),
 ) -> ScanResult:
     """Scan a checkout. In check mode only findings about ``changed`` files are returned."""
     if mode is Mode.CHECK and changed is None:
@@ -400,6 +420,7 @@ async def scan(
     )
 
     findings = _unreadable(repository) + _suppressions(repository) + _layout(repository)
+    findings += _override_changed(repository) + check_titles(titles, _root_rules(repository))
     trial_findings: list[Finding] = []
     problems: list[str] = []
     for adapter, outcome in zip(adapters, outcomes, strict=True):

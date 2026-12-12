@@ -2,6 +2,8 @@
 # .quality-guard.yaml, with a reason.
 house:
   gate: new-findings
+  commit-titles:
+    types: [feat, fix, perf, security, refactor, docs, test, build, ci, chore]
 
 layout:
   required:

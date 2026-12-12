@@ -61,6 +61,13 @@ def _changed(checkout: Path, reference: str) -> set[str]:
     )
 
 
+def _titles(checkout: Path, reference: str) -> list[str]:
+    """The subjects of the commits on HEAD since it parted from ``reference``."""
+    return _git(
+        checkout, "log", "-z", "--format=%s", "--end-of-options", f"{reference}..HEAD", "--"
+    )
+
+
 def _gate_setting(checkout: Path, house: HouseRules, chosen: str | None) -> GateSetting:
     if chosen:
         return GateSetting(chosen)
@@ -143,6 +150,7 @@ def _scan(arguments: argparse.Namespace) -> int:
             cache=ResultCache(Path(arguments.cache)) if arguments.cache else None,
             adapters=ADAPTERS,
             trials=TRIALS,
+            titles=_titles(checkout, arguments.changed_from) if mode is Mode.CHECK else (),
         )
     )
     gate = decide_gate(result.findings, setting, changed, baseline)
