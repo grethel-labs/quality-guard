@@ -8,6 +8,7 @@ from fakes import FakeAdapter, FakeExecutor
 from git_repo import GitRepo
 from quality_guard import cli
 from quality_guard.execute import ProcessResult
+from quality_guard.terminal import printable
 
 SCHEMA = Path(__file__).parent / "fixtures" / "sarif-2.1.0.json"
 
@@ -167,4 +168,4 @@ def test_a_folder_that_is_no_checkout_is_exit_2(
 
 
 def test_control_characters_never_reach_the_terminal() -> None:
-    assert cli.printable("a\x1b[2Jb\nc") == "a?[2Jb?c"
+    assert printable("a\x1b[2Jb\nc") == "a?[2Jb?c"

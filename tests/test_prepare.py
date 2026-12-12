@@ -2,7 +2,7 @@
 
 import contextlib
 import os
-from collections.abc import AsyncIterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Mapping, Sequence
 from pathlib import Path
 
 import pytest
@@ -94,7 +94,7 @@ def opener(box: Box) -> PrepareBox:
     @contextlib.asynccontextmanager
     async def open_box(
         mounts: Sequence[Mount], env: Mapping[str, str], relay: Path
-    ) -> AsyncIterator[Box]:
+    ) -> AsyncGenerator[Box]:
         assert relay.exists()
         box.env, box.mounts = dict(env), list(mounts)
         yield box

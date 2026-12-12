@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
-from collections.abc import Awaitable, Callable
+import asyncio
+import contextlib
+import logging
+from collections.abc import AsyncGenerator, Awaitable, Callable
 from pathlib import Path
 
 from fastapi import FastAPI, Request, Response
@@ -16,6 +19,8 @@ from quality_guard.server.runs import Runs
 from quality_guard.server.state import open_controller
 
 MAX_BODY_BYTES = 8_000_000
+SWEEP_EVERY = 60.0  # seconds; requeues runs of silent runners, retries statuses
+log = logging.getLogger(__name__)
 _HEADERS = {
     "Content-Security-Policy": "default-src 'none'; frame-ancestors 'none'",
     "X-Content-Type-Options": "nosniff",
@@ -30,18 +35,32 @@ def create_app(
     platforms: PlatformFactory = build_platform,
     clock: Clock = utc_now,
     public_url: str = "",
+    sweep_every: float = SWEEP_EVERY,
 ) -> FastAPI:
     """The controller on the data directory. ``public_url`` is where people reach it."""
     controller = open_controller(data, platforms, clock, public_url)
+    runs = Runs(controller)
+
+    @contextlib.asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncGenerator[None]:
+        sweeping = asyncio.create_task(_sweep(runs, sweep_every))
+        try:
+            yield
+        finally:
+            sweeping.cancel()
+            with contextlib.suppress(asyncio.CancelledError):
+                await sweeping
+
     app = FastAPI(
         title="quality-guard",
         version=__version__,
         docs_url="/api/docs",
         redoc_url=None,
         openapi_url="/api/openapi.json",
+        lifespan=lifespan,
     )
     app.state.controller = controller
-    app.state.runs = Runs(controller)
+    app.state.runs = runs
 
     @app.middleware("http")
     async def guard(
@@ -64,3 +83,13 @@ def create_app(
     app.include_router(webhooks.router)
     app.include_router(runner_api.router)
     return app
+
+
+async def _sweep(runs: Runs, every: float) -> None:
+    while True:
+        await asyncio.sleep(every)
+        try:
+            await runs.sweep()
+        except Exception:
+            # One failed sweep (a platform that is down) must not end the next ones.
+            log.exception("the sweep failed")

@@ -12,7 +12,7 @@ import hashlib
 import os
 import re
 import time
-from collections.abc import AsyncIterator, Callable, Mapping, Sequence
+from collections.abc import AsyncGenerator, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -59,7 +59,7 @@ class ToolsConfig:
 @contextlib.asynccontextmanager
 async def _podman(
     tools: ToolsConfig, mounts: Sequence[Mount], env: Mapping[str, str], relay: Path | None
-) -> AsyncIterator[Executor]:
+) -> AsyncGenerator[Executor]:
     box = Sandbox(tools.image, mounts, env, tools.limits, podman=tools.podman, relay=relay)
     async with box:
         yield box

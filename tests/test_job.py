@@ -1,7 +1,7 @@
 """One run on a runner: Git, rules and scan put together, with stand-in tools."""
 
 import contextlib
-from collections.abc import AsyncIterator, Iterator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Iterator, Mapping, Sequence
 from pathlib import Path
 
 import pytest
@@ -43,7 +43,7 @@ class Boxes:
     @contextlib.asynccontextmanager
     async def __call__(
         self, mounts: Sequence[Mount], env: Mapping[str, str], relay: Path | None
-    ) -> AsyncIterator[Executor]:
+    ) -> AsyncGenerator[Executor]:
         self.mounts.append(tuple(mounts))
         self.envs.append(dict(env))
         self.relays.append(relay)

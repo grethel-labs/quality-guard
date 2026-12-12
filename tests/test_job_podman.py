@@ -2,7 +2,7 @@
 
 import contextlib
 import os
-from collections.abc import AsyncIterator, Iterator, Sequence
+from collections.abc import AsyncGenerator, Iterator, Sequence
 from pathlib import Path
 
 import pytest
@@ -23,7 +23,7 @@ CREDENTIAL = GitCredential(username=USERNAME, token=TOKEN)
 
 
 @contextlib.asynccontextmanager
-async def sandboxed(mounts: Sequence[Mount]) -> AsyncIterator[Executor]:
+async def sandboxed(mounts: Sequence[Mount]) -> AsyncGenerator[Executor]:
     async with Sandbox(IMAGE, mounts, {}, LIMITS) as box:
         yield box
 
