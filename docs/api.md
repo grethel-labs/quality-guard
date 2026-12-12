@@ -97,3 +97,16 @@ request events, with content type JSON.
 | anything else: tags, deleted branches, closed pull requests, other events | none (`204`) |
 
 A wrong or missing signature is `401`; a delivery over 5 MB is `413`.
+
+## Runners
+
+A runner calls three routes with its `qgr_` token.
+
+| Route | What it does |
+| --- | --- |
+| `POST /runner/v1/claim` | takes the oldest queued run: the order with the repository, the rules commit and one credential for each; `204` when there is none |
+| `POST /runner/v1/runs/{id}/log` | sends log lines; each call also tells the controller the run is alive |
+| `POST /runner/v1/runs/{id}/complete` | hands in the result or the error |
+
+Only the runner that holds a run may log or complete it (else `409`). A run that is
+silent for 10 minutes is queued again; after 3 attempts it ends as an error.
