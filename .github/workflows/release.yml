@@ -1,0 +1,85 @@
+name: Release
+
+# Every push to main runs the checks, then decides from the commits (Conventional
+# Commits) and the merged pull request's release:* label whether to publish a release:
+# the wheel and sdist, signed, and the major tag (v0, v1, ...) moved to it. A manual run
+# is a dry run: it builds, but publishes nothing. Rules: https://github.com/grethel-labs/.github/blob/main/actions/README.md
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  checks:
+    uses: ./.github/workflows/ci.yml
+
+  plan:
+    needs: checks
+    runs-on: ubuntu-24.04
+    outputs:
+      release: ${{ steps.plan.outputs.release }}
+      version: ${{ steps.plan.outputs.version }}
+      tag: ${{ steps.plan.outputs.tag }}
+      major-tag: ${{ steps.plan.outputs.major-tag }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      notes: ${{ steps.plan.outputs.notes }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: plan
+        uses: grethel-labs/.github/actions/release-plan@8a1a7bc11f0a85809f662ab9bcc675a03e08f33f # v1
+
+  build:
+    needs: plan
+    if: needs.plan.outputs.release == 'true' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    env:
+      VERSION: ${{ needs.plan.outputs.version || '0.0.0' }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+        with:
+          version: "0.13.10"
+          enable-cache: false
+      - name: Set the version
+        run: |
+          sed -i "s/^__version__ = .*/__version__ = \"${VERSION}\"/" src/quality_guard/__init__.py
+          grep -qx "__version__ = \"${VERSION}\"" src/quality_guard/__init__.py
+      - run: uv build
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: dist
+          path: dist/
+
+  publish:
+    needs: [plan, build]
+    if: needs.plan.outputs.release == 'true' && github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write       # the release and its tags
+      id-token: write       # Sigstore keyless signing
+      attestations: write   # build provenance
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: dist
+          path: dist
+      - uses: grethel-labs/.github/actions/release-publish@8a1a7bc11f0a85809f662ab9bcc675a03e08f33f # v1
+        with:
+          version: ${{ needs.plan.outputs.version }}
+          tag: ${{ needs.plan.outputs.tag }}
+          major-tag: ${{ needs.plan.outputs.major-tag }}
+          prerelease: ${{ needs.plan.outputs.prerelease }}
+          notes: ${{ needs.plan.outputs.notes }}
+          files: dist/*
