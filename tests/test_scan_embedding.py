@@ -91,9 +91,15 @@ async def test_a_tool_that_runs_code_gets_its_own_sandbox_after_the_others(
 ) -> None:
     git_repo.write("a.py", "x\n")
     git_repo.commit()
-    shared, own = Recorder(), Recorder()
     order: list[str] = []
     opened: list[str] = []
+
+    class Shared(Recorder):
+        async def run(self, argv: Sequence[str], cwd: Path, timeout: float) -> ProcessResult:
+            order.append(argv[0])
+            return await super().run(argv, cwd, timeout)
+
+    shared, own = Shared(), Recorder()
 
     @contextlib.asynccontextmanager
     async def isolated() -> AsyncIterator[Recorder]:
@@ -104,13 +110,6 @@ async def test_a_tool_that_runs_code_gets_its_own_sandbox_after_the_others(
     plain = FakeAdapter(name="p")
     builder = FakeAdapter(name="b")
     builder.runs_code = True
-    original = shared.run
-
-    async def run(argv: Sequence[str], cwd: Path, timeout: float) -> ProcessResult:
-        order.append(argv[0])
-        return await original(argv, cwd, timeout)
-
-    shared.run = run  # type: ignore[method-assign]
     await scan(
         git_repo.path,
         house,
