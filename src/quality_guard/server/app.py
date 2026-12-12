@@ -11,7 +11,7 @@ from fastapi.responses import JSONResponse
 from quality_guard import __version__
 from quality_guard.clock import Clock, utc_now
 from quality_guard.platforms.factory import PlatformFactory, build_platform
-from quality_guard.server import admin_api
+from quality_guard.server import admin_api, runs_api
 from quality_guard.server.runs import Runs
 from quality_guard.server.state import open_controller
 
@@ -60,4 +60,5 @@ def create_app(
         return {"status": "ok", "version": __version__}
 
     app.include_router(admin_api.router)
+    app.include_router(runs_api.router)
     return app

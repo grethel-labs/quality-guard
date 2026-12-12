@@ -12,6 +12,8 @@ from contextlib import asynccontextmanager
 from datetime import timedelta
 from typing import Literal
 
+from pydantic import BaseModel
+
 from quality_guard.gate import GateSetting, decide_gate
 from quality_guard.platforms.base import Platform, PlatformError, StatusState
 from quality_guard.server.state import Controller, Rules
@@ -38,6 +40,13 @@ MAX_FINDINGS = 20_000
 SILENT_FOR = timedelta(minutes=10)
 
 
+class StoredResult(BaseModel):
+    """What the store keeps of a finished run."""
+
+    result: RunResult
+    failing: list[str]  # fingerprints of the findings that fail the gate
+
+
 class RunError(Exception):
     """A run cannot be requested, or its result cannot be used."""
 
@@ -52,7 +61,18 @@ def judge(
     setting: GateSetting,
     baseline: frozenset[str] | None,
 ) -> tuple[Literal["pass", "fail"], str]:
-    """Whether a result passes, and a short sentence for the commit status.
+    """Whether a result passes, and a short sentence for the commit status."""
+    conclusion, summary, _ = verdict(result, mode, setting, baseline)
+    return conclusion, summary
+
+
+def verdict(
+    result: RunResult,
+    mode: Mode,
+    setting: GateSetting,
+    baseline: frozenset[str] | None,
+) -> tuple[Literal["pass", "fail"], str, tuple[str, ...]]:
+    """``judge``, and the fingerprints of the findings that fail.
 
     A full run with the gate ``new-findings`` and no earlier baseline is the first one:
     it records what is there and passes.
@@ -60,7 +80,7 @@ def judge(
     findings = [f.to_finding() for f in result.findings]
     if setting is GateSetting.NEW_FINDINGS and baseline is None:
         if mode == "full":
-            return "pass", f"first full scan: {_count(len(findings), 'finding')} recorded"
+            return "pass", f"first full scan: {_count(len(findings), 'finding')} recorded", ()
         raise ValueError("a check with the gate 'new-findings' needs a baseline")
     changed = None if result.changed is None else frozenset(result.changed)
     gate = decide_gate(findings, setting, changed, baseline)
@@ -74,7 +94,8 @@ def judge(
         summary = f"{_count(failing, 'finding')} in changed files" if failing else "clean"
     else:
         summary = _count(failing, "finding") if failing else "clean"
-    return ("pass" if gate.passed else "fail"), summary
+    failing_ids = tuple(f.fingerprint for f in gate.failing)
+    return ("pass" if gate.passed else "fail"), summary, failing_ids
 
 
 class Runs:
@@ -292,12 +313,12 @@ class Runs:
         if run.mode == "full":
             before = self.store.baseline(repository.id, run.branch)
             prior = before.fingerprints if before and before.rules_sha == run.rules_sha else None
-            conclusion, summary = judge(result, "full", setting, prior)
+            conclusion, summary, failing = verdict(result, "full", setting, prior)
             fingerprints = frozenset(f.fingerprint for f in result.findings)
             self.store.put_baseline(
                 repository.id, run.branch, Baseline(run.sha, run.rules_sha, run.id, fingerprints)
             )
-            self._finish(run, conclusion, summary, result)
+            self._finish(run, conclusion, summary, result, failing)
             await self._post(self._fresh(run.id))
             for waiting in self._waiting_on(run):
                 self.store.update_run(waiting.id, state=RunState.QUEUED, waiting_for=None)
@@ -312,8 +333,8 @@ class Runs:
                 await self._post(self._fresh(run.id))
                 return
             baseline = found.fingerprints
-        conclusion, summary = judge(result, "check", setting, baseline)
-        self._finish(run, conclusion, summary, result)
+        conclusion, summary, failing = verdict(result, "check", setting, baseline)
+        self._finish(run, conclusion, summary, result, failing)
         await self._post(self._fresh(run.id))
 
     def _accept(self, run: Run, completion: Completion) -> RunResult:
@@ -337,14 +358,19 @@ class Runs:
             raise RunError(f"rules: house.gate: unknown setting {chosen!r}") from error
 
     def _finish(
-        self, run: Run, conclusion: Literal["pass", "fail"], summary: str, result: RunResult
+        self,
+        run: Run,
+        conclusion: Literal["pass", "fail"],
+        summary: str,
+        result: RunResult,
+        failing: Sequence[str],
     ) -> None:
         self.store.finish(
             run.id,
             RunState.DONE,
             conclusion,
             summary=summary,
-            result=result.model_dump(mode="json"),
+            result=StoredResult(result=result, failing=list(failing)).model_dump(mode="json"),
         )
 
     def _finish_error(self, run: Run, error: str) -> None:

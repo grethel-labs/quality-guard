@@ -1,0 +1,78 @@
+# API
+
+The controller has a JSON API under `/api/v1`. Its description is
+[`openapi.json`](openapi.json) (OpenAPI 3.1; a test checks that it is current). A running
+controller serves it at `/api/openapi.json`, with a browsable page at `/api/docs`.
+
+Every call carries a token: `Authorization: Bearer <token>`. There are three kinds.
+
+| Prefix | Who has it | What it may do |
+| --- | --- | --- |
+| `qga_` | the administrator; written to `admin-token` in the data folder at the first start | `/api/v1/admin/...` |
+| `qgp_` | a pipeline; made by the administrator | start and read runs of its repositories, in its modes |
+| `qgr_` | a runner; made by the administrator | `/runner/v1/...` |
+
+A token is shown once, in the answer that makes it. The controller keeps only a hash.
+
+## Pipelines
+
+### Start a run
+
+```http
+POST /api/v1/runs
+{"repo": "acme/app", "mode": "check", "sha": "<40 hex>", "base": "main", "ai": true}
+```
+
+- Name the commit by `sha` or by `ref` (a branch, a tag or a commit), not both.
+- `mode` is `check` (compare with `base`, default: the default branch) or `full`
+  (scan everything and keep the result as the baseline of `branch`; default: `ref`,
+  else the default branch).
+- `ai` is stored with the run. Nothing uses it yet.
+
+The answer is `201` with the new run, or `200` with the open run that already checks
+the same commit against the same branch with the same rules.
+
+| Answer | Why |
+| --- | --- |
+| `403` | the token may not start runs of this mode |
+| `404` | no such repository, or not one of the token's |
+| `409` | the repository is switched off, or no house rules are chosen |
+| `422` | the request names no commit or two, or the platform does not know the ref |
+
+### Follow it
+
+```http
+GET /api/v1/runs/{id}
+```
+
+```json
+{"id": 12, "repo": "acme/app", "mode": "check", "sha": "...", "base": "main",
+ "branch": "", "state": "done", "conclusion": "fail", "summary": "1 new finding (3 known)",
+ "error": "", "findings": {"total": 4, "failing": 1}, "notes": []}
+```
+
+`state` is `queued`, `waiting` (for a full run that makes the baseline), `running`,
+`done`, `error` or `superseded` (a newer request took its place). `conclusion` is
+`pass` or `fail` once the run is `done`.
+
+### Fetch the findings
+
+```http
+GET /api/v1/runs/{id}/sarif
+```
+
+SARIF 2.1.0 with every finding of the run; `409` until the run is `done`.
+
+## Administration
+
+| Route | What it does |
+| --- | --- |
+| `POST /api/v1/admin/connections` | a platform account: `name`, `kind` (`github`, `gitlab`, `forgejo`, `gitea`), `base_url`, `token`, `ca_pem` |
+| `POST /api/v1/admin/repositories` | a repository of a connection; the answer carries the webhook's URL and secret |
+| `PATCH /api/v1/admin/repositories/{id}` | `watched` branches, `gate`, `overrides_from` (`head` or `base`), `prepare`, `enabled` |
+| `POST /api/v1/admin/runners` | a runner; the answer carries its token |
+| `POST /api/v1/admin/tokens` | a pipeline token for `repositories` and `modes` |
+| `PUT /api/v1/admin/rules` | the house rules: `connection`, `repository`, `ref`. A new commit queues a full run of every watched branch |
+
+Each has a `GET` that lists what exists, without secrets; runners and tokens can be
+deleted.
