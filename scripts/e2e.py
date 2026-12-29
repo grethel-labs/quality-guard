@@ -48,6 +48,10 @@ USER = "e2e"
 APP_FILES = {
     "README.md": "# app\n\nA small library for the end-to-end run.\n",
     "LICENSE": "Apache License 2.0\n",
+    # So that a configuration check runs inside the sandbox too.
+    "Containerfile": (
+        "FROM docker.io/library/debian:13.1-slim\nHEALTHCHECK CMD true\nUSER 10001\n"
+    ),
     "SECURITY.md": "# Security\n\nReport problems to the maintainers.\n",
     "AGENTS.md": "# Agents\n\nKeep the house rules.\n",
     "CHANGELOG.md": "# Changelog\n\n## 0.1.0\n\n- First version.\n",

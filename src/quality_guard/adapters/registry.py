@@ -25,6 +25,7 @@ from quality_guard.adapters.sqruff import Sqruff
 from quality_guard.adapters.tach import Tach
 from quality_guard.adapters.taplo import Taplo, TaploFormat
 from quality_guard.adapters.trial_tools import BiomeHtml, Djangofmt, Droast, Ryl, Shuck
+from quality_guard.adapters.trivy import Trivy
 from quality_guard.adapters.tsc import Tsc
 from quality_guard.adapters.ty import Ty
 from quality_guard.adapters.typos import Typos
@@ -36,6 +37,7 @@ ADAPTERS: tuple[Adapter, ...] = (
     AstGrep(),
     Jscpd(),
     Kingfisher(),
+    Trivy(),
     Rumdl(),
     Taplo(),
     TaploFormat(),

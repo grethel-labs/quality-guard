@@ -1,0 +1,5 @@
+findings:
+  - {rule: DS-0002, path: Dockerfile, line: 0}
+  - {rule: DS-0001, path: Dockerfile, line: 1}
+absent:
+  - {path: Containerfile}

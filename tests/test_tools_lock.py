@@ -38,6 +38,15 @@ def test_every_download_has_a_checksum() -> None:
         assert tool["version"] in tool["url"], name
 
 
+def test_a_signer_is_the_release_workflow_of_the_pinned_version() -> None:
+    signed = {name: tool for name, tool in of_source("release").items() if "signed_by" in tool}
+    assert "trivy" in signed
+    for name, tool in signed.items():
+        repository = tool["url"].split("/releases/")[0]
+        assert tool["signed_by"].startswith(f"{repository}/.github/workflows/"), name
+        assert tool["signed_by"].endswith(f"@refs/tags/v{tool['version']}"), name
+
+
 def test_image_tools_name_their_base_image_by_digest() -> None:
     containerfile = (TOOLS_DIR / "Containerfile").read_text()
     images = re.findall(r"^FROM (\S+)", containerfile, re.M)
