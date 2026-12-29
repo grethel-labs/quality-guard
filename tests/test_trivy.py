@@ -49,7 +49,6 @@ def test_high_and_critical_fail_the_gate_and_the_rest_warns(tmp_path: Path) -> N
         ("Dockerfile", "DS-0002", "HIGH", None),
         ("Dockerfile", "DS-0031", "CRITICAL", 3),
         ("Dockerfile", "DS-0026", "LOW", None),
-        ("../elsewhere", "DS-0002", "HIGH", None),
     )
     found = Trivy().parse(report, one)
     assert [(f.rule, f.path, f.line, f.level) for f in found] == [
@@ -99,3 +98,43 @@ def test_the_fallback_to_the_embedded_checks_is_what_is_wanted(tmp_path: Path) -
     fallback = 'x\tERROR\t[misconfig] Falling back to embedded checks\terr="no cache"'
 
     assert Trivy().parse(said(stderr=fallback), unit(tmp_path, "Dockerfile")) == []
+
+
+@pytest.mark.parametrize(
+    ("target", "path"),
+    [
+        ("charts/web-0.1.0.tgz:templates/d.yaml", "app/charts/web-0.1.0.tgz"),
+        ("tf", "app/tf/main.tf"),
+        (".", "app/Dockerfile"),
+        ("some-chart-name", "app/Dockerfile"),
+        ("../elsewhere", "app/Dockerfile"),
+    ],
+)
+def test_a_finding_is_never_dropped_when_its_target_is_no_file(
+    tmp_path: Path, target: str, path: str
+) -> None:
+    names = (".trivyignore", "Dockerfile", "charts/web-0.1.0.tgz", "tf/main.tf")
+    one = unit(tmp_path, *(f"app/{name}" for name in names), part="app/")
+
+    [found] = Trivy().parse(said((target, "KSV-0017", "HIGH", 7)), one)
+
+    assert (found.path, found.line, found.level) == (path, 0, "error")
+    assert target in found.message
+
+
+def test_a_finding_goes_to_the_file_that_its_cause_names(tmp_path: Path) -> None:
+    one = unit(tmp_path, "Dockerfile", "modules/open/main.tf")
+    cause = {"Occurrences": [{"Filename": "modules/open/main.tf", "Location": {"StartLine": 9}}]}
+    entry = {"ID": "AWS-0107", "Severity": "HIGH", "Title": "open", "CauseMetadata": cause}
+    report = {"Results": [{"Target": "module.open", "Misconfigurations": [entry]}]}
+
+    [found] = Trivy().parse(ProcessResult(0, json.dumps(report), ""), one)
+
+    assert (found.path, found.line) == ("modules/open/main.tf", 9)
+
+
+def test_a_chart_that_trivy_skips_means_the_scan_did_not_work(tmp_path: Path) -> None:
+    skipped = 'x\tWARN\t[helm scanner] Skipping chart\tfile_path="."\terr="set it"'
+
+    with pytest.raises(AdapterError, match="Skipping chart"):
+        Trivy().parse(said(stderr=skipped), unit(tmp_path, "Chart.yaml"))

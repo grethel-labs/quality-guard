@@ -1,5 +1,8 @@
 findings:
   - {rule: DS-0002, path: Dockerfile, line: 0}
   - {rule: DS-0001, path: Dockerfile, line: 1}
+  - {rule: KSV-0017, path: k8s/pod.yaml, line: 7}
+  - {rule: KSV-0017, path: chart/templates/deployment.yaml, line: 14}
+  - {rule: AWS-0107, path: tf/modules/open/main.tf, line: 14}
 absent:
   - {path: Containerfile}

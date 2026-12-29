@@ -7,6 +7,7 @@ from __future__ import annotations
 import re
 import shutil
 from pathlib import Path, PurePosixPath
+from typing import Any
 
 from quality_guard.adapters.base import AdapterError, BaseAdapter, RunUnit, Scope
 from quality_guard.adapters.common import expect_exit, read_json
@@ -15,7 +16,11 @@ from quality_guard.findings import Finding
 
 # Files trivy would take settings or ignores from.
 _SETTINGS = re.compile(r"trivy\.ya?ml|\.trivyignore(\.ya?ml)?")
-_ERROR = re.compile(r"\tERROR\t(?P<what>\[[^\]]*\][^\t]*)(?:.*?file_path=\"(?P<file>[^\"]*)\")?")
+# An error, or a chart Trivy left out with only a warning: something was not read.
+_ERROR = re.compile(
+    r"\t(?:ERROR\t|WARN\t(?=\[[^\]]*\] Skipping))"
+    r"(?P<what>\[[^\]]*\][^\t]*)(?:.*?file_path=\"(?P<file>[^\"]*)\")?"
+)
 
 
 # Logged as an error, but exactly what is asked for here: nothing is downloaded.
@@ -77,11 +82,10 @@ class Trivy(BaseAdapter):
             raise AdapterError("trivy printed no report")
         findings = []
         for part in report.get("Results") or []:
-            path = unit.part_path + str(part.get("Target", ""))
-            if path not in unit.files:
-                continue
+            target = str(part.get("Target", ""))
             for entry in part.get("Misconfigurations") or []:
-                line = (entry.get("CauseMetadata") or {}).get("StartLine") or 0
+                path, line, known = _place(unit, target, entry.get("CauseMetadata") or {})
+                title = entry["Title"] if known else f"{entry['Title']} (reported for {target})"
                 grave = entry["Severity"] in ("HIGH", "CRITICAL")
                 findings.append(
                     Finding(
@@ -89,8 +93,33 @@ class Trivy(BaseAdapter):
                         rule=entry["ID"],
                         path=path,
                         line=line,
-                        message=entry["Title"],
+                        message=title,
                         level="error" if grave else "warning",
                     )
                 )
         return findings
+
+
+def _place(unit: RunUnit, target: str, cause: dict[str, Any]) -> tuple[str, int, bool]:
+    """The file and line of a finding, and whether Trivy's target itself is that file.
+
+    A target can be a module, a chart or an entry of a packaged chart. Such a finding
+    goes to the closest file that was checked; none is ever dropped.
+    """
+    # Entry of a packaged chart: "web-0.1.0.tgz:templates/x.yaml".
+    if (path := _checked(unit, target)) is not None:
+        return path, cause.get("StartLine") or 0, True
+    if (path := _checked(unit, target.split(":", 1)[0])) is not None:
+        return path, 0, False
+    for found in cause.get("Occurrences") or []:
+        if (path := _checked(unit, str(found.get("Filename", "")))) is not None:
+            return path, (found.get("Location") or {}).get("StartLine") or 0, False
+    files = sorted(name for name in unit.files if not _SETTINGS.fullmatch(PurePosixPath(name).name))
+    folder = f"{unit.part_path}{target}/"
+    below = [name for name in files if name.startswith(folder)]
+    return (below or files or sorted(unit.files))[0], 0, False
+
+
+def _checked(unit: RunUnit, name: str) -> str | None:
+    path = unit.part_path + name
+    return path if path in unit.files else None
