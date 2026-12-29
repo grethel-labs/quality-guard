@@ -64,6 +64,13 @@ tool load code from a path (plugins and the like). Every override and exclusion 
 the report. In the rules, `<tool>.enabled: false` switches a tool off, `<tool>.level`
 sets the level of its findings and `<tool>.warn-rules` makes single rules warn only.
 
+`trivy` checks the configuration of images, Terraform, Kubernetes and the like with
+the checks built into the pinned release; its HIGH and CRITICAL findings are errors. It
+looks for no secrets (that is `kingfisher`) and no vulnerable packages, and a file it
+cannot read means the scan did not work, not that it passed. That includes a Helm chart
+it skips and a Terraform module it would have to download. A broken Kubernetes file is
+not recognised as one and is left to `yamllint`.
+
 ## Tried and not tried
 
 Tried on 2026-12-08, full scan with the example rules in the tools image:

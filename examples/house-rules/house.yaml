@@ -32,6 +32,8 @@ layout:
 typos:
   level: warning
 kingfisher: {}
+# Configuration checks of images, Terraform, Kubernetes; HIGH and CRITICAL fail.
+trivy: {}
 jscpd:
   min-tokens: 80
   level: warning

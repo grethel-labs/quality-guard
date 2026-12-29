@@ -110,6 +110,14 @@ source = "release"
 url = "https://github.com/hadolint/hadolint/releases/download/v2.15.1/hadolint-linux-x86_64"
 sha256 = "c7187db94eeeeca956519a6af171adc31453941a1e777961f6e680f697c8c507"
 
+# Only used while the image is built, to check signatures; not part of the image.
+[tools.cosign]
+version = "3.1.6"
+source = "release"
+url = "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64"
+sha256 = "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6"
+build_only = true
+
 [tools.kingfisher]
 version = "2.20.0"
 source = "release"
@@ -147,3 +155,11 @@ source = "distribution"
 [tools.clang-format]
 version = "debian trixie"
 source = "distribution"
+
+[tools.trivy]
+version = "0.77.0"
+source = "release"
+url = "https://github.com/aquasecurity/trivy/releases/download/v0.77.0/trivy_0.77.0_Linux-64bit.tar.gz"
+sha256 = "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
+member = "trivy"
+signed_by = "https://github.com/aquasecurity/trivy/.github/workflows/reusable-release.yaml@refs/tags/v0.77.0"

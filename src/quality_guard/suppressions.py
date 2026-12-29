@@ -76,6 +76,7 @@ _ANYWHERE = (_marker("kingfisher", r"kingfisher:\s*ignore"),)
 _ANY_LANGUAGE = (
     _marker("typos", r"typos:\s*ignore"),
     _marker("ast-grep", r"ast-grep-ignore"),
+    _marker("trivy", r"(?:trivy|tfsec):ignore"),
 )
 
 
